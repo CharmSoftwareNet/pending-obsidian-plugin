@@ -1,0 +1,9 @@
+{
+  "id": "pending-tasks",
+  "name": "Pending",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Integrates Pending with your vault.",
+  "author": "Charm Software",
+  "isDesktopOnly": false
+}
