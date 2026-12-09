@@ -1,4 +1,4 @@
-:where(.pending-workspace, .pending-embed) {
+:where(.pending-workspace, .pending-embed, .pending-task-editor-modal) {
   --pending-paper: #f5f4fc;
   --pending-surface: #fff;
   --pending-sidebar: #eeebfa;
@@ -14,7 +14,7 @@
   color: var(--pending-ink);
 }
 
-.theme-dark :where(.pending-workspace, .pending-embed) {
+.theme-dark :where(.pending-workspace, .pending-embed, .pending-task-editor-modal) {
   --pending-paper: #171424;
   --pending-surface: #231f34;
   --pending-sidebar: #1d192e;
@@ -307,6 +307,98 @@
 
 .pending-form-error {
   color: var(--text-error);
+}
+
+.pending-task-editor-modal {
+  width: min(620px, calc(100% - var(--size-4-4)));
+  background: var(--pending-surface);
+  color: var(--pending-ink);
+}
+
+.pending-editor-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.pending-editor-fields > section + section,
+.pending-editor-appearance {
+  margin-block-start: var(--size-4-4);
+}
+
+.pending-task-editor .setting-item-name,
+.pending-editor-action,
+.pending-editor-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.pending-editor-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex: none;
+}
+
+.pending-editor-icon svg {
+  width: var(--icon-s, 16px);
+  height: var(--icon-s, 16px);
+}
+
+.pending-editor-action.mod-cta .pending-editor-icon {
+  color: currentColor;
+}
+
+.pending-task-editor :is(input, select, textarea) {
+  max-inline-size: 100%;
+}
+
+.pending-task-editor .setting-item-control {
+  min-inline-size: 0;
+}
+
+.pending-task-editor textarea {
+  inline-size: min(100%, 22ch);
+  resize: vertical;
+}
+
+.pending-editor-actions,
+.pending-editor-tag-input,
+.pending-editor-tag-list,
+.pending-editor-weekday {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.pending-editor-tags {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
+.pending-editor-tag-list:empty {
+  display: none;
+}
+
+.pending-editor-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+@media (max-width: 480px) {
+  .pending-task-editor .setting-item {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--size-4-2);
+  }
+
+  .pending-task-editor .setting-item-control {
+    justify-content: flex-start;
+    flex: 1 1 100%;
+  }
 }
 
 @container (max-width: 520px) {

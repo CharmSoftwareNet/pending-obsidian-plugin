@@ -18,6 +18,53 @@ export interface Container extends RecordBase {
   name: string;
   container_type: "folder" | "list";
   is_scratch: boolean;
+  workflow_id?: string | null;
+}
+
+export interface Schedule {
+  date: string;
+  time: string | null;
+  timezone: string;
+  duration_minutes: number | null;
+}
+
+export interface TaskLabel { id: string; name: string }
+export type IconMode = "automatic" | "manual" | "none";
+export interface TaskIcon { id: string; label: string }
+export interface TaskReminder {
+  anchor: "scheduled";
+  minutes_before: number;
+  channels: ("push" | "email")[];
+}
+export interface TaskNotifications {
+  reminder?: TaskReminder;
+  activity?: Record<string, boolean | string[]>;
+}
+export type RepeatUnit = "day" | "week" | "month" | "year";
+export interface RepeatRule {
+  unit: RepeatUnit;
+  interval: number;
+  weekdays?: string[];
+  monthday?: number;
+  weekday?: string;
+  ordinal?: number;
+  month?: number;
+  yearday?: number;
+}
+export interface RepeatDefinition {
+  rule: RepeatRule;
+  mode: "calendar" | "completion";
+  until: string | null;
+  reset_descendants: boolean;
+  anchor?: string;
+  season?: { start: string; end: string };
+}
+
+export interface Stage {
+  id: string;
+  name: string;
+  workflow_id: string;
+  category: "open" | "pending" | "done";
 }
 
 export interface Task extends RecordBase {
@@ -28,14 +75,26 @@ export interface Task extends RecordBase {
   stage_id: string | null;
   stage_category: "open" | "pending" | "done";
   occurrence_id: string;
-  recurrence: object | null;
+  workflow_id?: string | null;
+  priority?: number;
+  labels?: TaskLabel[];
+  assignee_id?: string | null;
+  assignee_display?: string | null;
+  icon?: string;
+  icon_mode?: IconMode;
+  icon_color?: string;
+  notifications?: TaskNotifications | null;
+  scheduled?: Schedule | null;
+  scheduled_timezone?: string;
+  recurrence: (Partial<RepeatDefinition> & { phrase?: string | null }) | null;
   turn_taking?: boolean;
 }
 
-interface Capabilities {
+export interface Capabilities {
   device_id: string;
   scopes: string[];
-  stages: { id: string; name: string }[];
+  stages: Stage[];
+  sponsor_actor_id?: string;
 }
 
 export interface Snapshot {
@@ -45,9 +104,11 @@ export interface Snapshot {
 }
 
 type Change = Task | Container;
-type Fields = Record<string, string | boolean | []>;
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+type Fields = Record<string, Json>;
 export interface Mutation {
-  type: "task.create" | "task.update" | "task.complete" | "task.reopen" | "container.update";
+  type: "task.create" | "task.update" | "task.complete" | "task.reopen" | "task.stage"
+    | "task.move" | "task.schedule" | "task.delete" | "container.update";
   entity_id?: string;
   space_id: string;
   base_version: number | null;
@@ -109,13 +170,20 @@ export class PendingApi {
     return { capabilities, containers, tasks };
   }
 
-  async write(device: string, mutation: Mutation): Promise<Outcome> {
-    const intent = JSON.stringify(mutation);
+  async taskIcons(): Promise<TaskIcon[]> {
+    const response = await requestUrl({ url: `${this.origin}/static/pending/icon-catalog.json`, throw: false });
+    if (response.status !== 200 || !Array.isArray(response.json)) return [];
+    return response.json.filter((item): item is TaskIcon =>
+      typeof item?.id === "string" && typeof item.label === "string");
+  }
+
+  async write(device: string, mutations: Mutation[]): Promise<Outcome[]> {
+    const intent = JSON.stringify(mutations);
     if (this.uncertain && this.uncertain.intent !== intent) {
       throw new Error("A previous save could not be confirmed. Retry that edit before making another change.");
     }
     const body = this.uncertain?.body ?? JSON.stringify({
-      commands: [{
+      commands: mutations.map((mutation) => ({
         command: {
           ...mutation,
           operation_id: crypto.randomUUID(),
@@ -123,23 +191,23 @@ export class PendingApi {
           device_sequence: ++this.sequence,
           entity_id: mutation.entity_id ?? crypto.randomUUID(),
           patch: mutation.type === "task.create"
-            ? { ...mutation.patch, occurrence_id: crypto.randomUUID() }
+            ? { occurrence_id: crypto.randomUUID(), ...mutation.patch }
             : mutation.patch,
           depends_on_operations: [],
           performed_at: new Date().toISOString(),
         },
-      }],
+      })),
     });
     this.uncertain = { intent, body };
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const { outcomes } = await this.request<{ outcomes: Outcome[] }>("commands", body);
-        const outcome = outcomes?.[0];
-        if (outcome?.status !== "applied" && outcome?.status !== "duplicate") {
+        if (outcomes?.length !== mutations.length
+          || outcomes.some((outcome) => outcome.status !== "applied" && outcome.status !== "duplicate")) {
           throw new PendingError("Pending did not confirm the save.", 0);
         }
         this.uncertain = null;
-        return outcome;
+        return outcomes;
       } catch (error) {
         if (error instanceof PendingError && error.status > 0 && error.status < 500) {
           this.uncertain = null;

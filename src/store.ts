@@ -1,4 +1,4 @@
-import { describeError, PendingApi, PendingError, type Mutation, type Snapshot } from "./api";
+import { describeError, PendingApi, PendingError, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
 export class PendingStore {
   snapshot: Snapshot | null = null;
@@ -11,6 +11,15 @@ export class PendingStore {
 
   get connected(): boolean {
     return this.api !== null;
+  }
+
+  taskUrl(id: string): string {
+    const [origin] = this.connection.split("\n", 1);
+    return origin ? `${origin}/app/tasks/${encodeURIComponent(id)}/` : "";
+  }
+
+  taskIcons(): Promise<TaskIcon[]> {
+    return this.api?.taskIcons() ?? Promise.resolve([]);
   }
 
   get loading(): boolean {
@@ -56,7 +65,9 @@ export class PendingStore {
     return this.reading;
   }
 
-  async mutate(mutation: Mutation): Promise<void> {
+  async mutate(mutation: Mutation | Mutation[]): Promise<void> {
+    const mutations = Array.isArray(mutation) ? mutation : [mutation];
+    if (!mutations.length) return;
     const api = this.api;
     const snapshot = this.snapshot;
     if (!api || !snapshot) throw new Error("Connect to Pending and refresh before editing.");
@@ -66,12 +77,13 @@ export class PendingStore {
     try {
       await this.reading;
       if (this.api !== api || !this.snapshot) throw new Error("The Pending connection changed. Reopen the item before editing.");
-      const result = await api.write(snapshot.capabilities.device_id, mutation);
+      const outcomes = await api.write(snapshot.capabilities.device_id, mutations);
       if (this.api !== api) return;
-      if (result.changes?.length) {
+      const changes = outcomes.flatMap((outcome) => outcome.changes);
+      if (changes.length) {
         const tasks = new Map(this.snapshot.tasks.map((task) => [task.id, task]));
         const containers = new Map(this.snapshot.containers.map((container) => [container.id, container]));
-        for (const change of result.changes) {
+        for (const change of changes) {
           if (change.kind === "tasks") {
             if (change.deleted_at) tasks.delete(change.id);
             else tasks.set(change.id, change);

@@ -1,8 +1,9 @@
 import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
-import { canWrite, describeError, taskCompletion, type Container, type Mutation, type Snapshot, type Task } from "./api";
+import { canWrite, describeError, taskCompletion, type Container, type Snapshot, type Task } from "./api";
 import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
+import { TaskEditor } from "./task-editor";
 import { groupVisibleTasks, taskFilters, type TaskFilter } from "./task-filters";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
@@ -17,119 +18,62 @@ export function iconButton(parent: HTMLElement, icon: string, label: string, act
 
 export function status(parent: HTMLElement, store: PendingStore): void {
   const message = store.error
-    || (store.loading ? "Loading Pending…" : "Add a Pending API key in Settings → Pending.");
+    || (store.loading ? "Loading Pendingâ€¦" : "Add a Pending API key in Settings â†’ Pending.");
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });
 }
 
 export function copyReference(reference: Reference): void {
   void navigator.clipboard.writeText(markdownReference(reference)).then(
     () => new Notice("Pending embed copied."),
-    () => new Notice("Couldn’t copy the embed. Use Pending: Insert task or list embed from the command palette."),
+    () => new Notice("Couldnâ€™t copy the embed. Use Pending: Insert task or list embed from the command palette."),
   );
 }
 
-export class EditDialog extends Modal {
-  constructor(
-    app: App,
-    private readonly store: PendingStore,
-    private readonly item: Task | Container,
-    private readonly action: "create-task" | "edit-task" | "rename-list",
-  ) {
+class RenameListDialog extends Modal {
+  constructor(app: App, private readonly store: PendingStore, private readonly list: Container) {
     super(app);
   }
 
   onOpen(): void {
-    const creating = this.action === "create-task";
-    const editing = this.item.kind === "tasks";
-    this.setTitle(editing ? "Edit task" : creating ? "Add task" : "Rename list");
-    const originalTitle = editing ? this.item.title : this.item.name;
-    const originalDescription = editing ? this.item.description : "";
-    let title = creating ? "" : originalTitle;
-    let description = originalDescription;
+    this.setTitle("Rename list");
     const form = this.contentEl.createEl("form");
-    const errorEl = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
-    let titleInput: HTMLInputElement | undefined;
-    new Setting(form).setName(editing || creating ? "Title" : "List name").addText((control) => {
-      titleInput = control.inputEl;
-      control.setValue(title).onChange((value) => { title = value; });
-      control.inputEl.setAttribute("aria-label", editing || creating ? "Title" : "List name");
-      control.inputEl.maxLength = 200;
-    });
-    if (editing || creating) {
-      new Setting(form).setName("Description").addTextArea((control) => {
-        control.setValue(description).onChange((value) => { description = value; });
-        control.inputEl.setAttribute("aria-label", "Description");
-        control.inputEl.maxLength = 50_000;
-      });
-    }
+    const field = new Setting(form).setName("List name");
+    const name = field.controlEl.createEl("input", { attr: { type: "text", maxlength: "200", "aria-label": "List name" } });
+    name.value = this.list.name;
+    const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
     const footer = form.createDiv({ cls: "modal-button-container" });
     const cancel = footer.createEl("button", { text: "Cancel", attr: { type: "button" } });
     cancel.addEventListener("click", () => this.close());
-    const save = footer.createEl("button", {
-      text: creating ? "Add task" : "Save",
-      cls: "mod-cta",
-      attr: { type: "submit" },
-    });
-    form.addEventListener("submit", (event) => {
+    const save = footer.createEl("button", { text: "Save", cls: "mod-cta", attr: { type: "submit" } });
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (save.disabled) return;
-      const value = title.trim();
+      const value = name.value.trim();
       if (!value) {
-        errorEl.setText(editing || creating ? "Enter a task title." : "Enter a list name.");
-        titleInput?.focus();
+        error.setText("Enter a list name.");
+        name.focus();
         return;
       }
-      const mutation = this.mutation(value, description, originalTitle, originalDescription);
-      if (!mutation) {
-        this.close();
-        return;
-      }
-      errorEl.empty();
       save.disabled = true;
-      cancel.disabled = true;
-      void this.store.mutate(mutation).then(
-        () => {
-          new Notice(creating ? "Task added to Pending." : "Saved in Pending.");
-          this.close();
-        },
-        (error: unknown) => {
-          errorEl.setText(describeError(error));
-          save.disabled = false;
-          cancel.disabled = false;
-        },
-      );
+      try {
+        if (value !== this.list.name) {
+          await this.store.mutate({
+            type: "container.update", entity_id: this.list.id, space_id: this.list.space_id,
+            base_version: this.list.version, expected_fields: { name: this.list.name }, patch: { name: value },
+          });
+          new Notice("List renamed.");
+        }
+        this.close();
+      } catch (reason) {
+        error.setText(describeError(reason));
+        save.disabled = false;
+      }
     });
-    titleInput?.focus();
+    name.focus();
   }
 
   onClose(): void {
     this.contentEl.empty();
-  }
-
-  private mutation(title: string, description: string, previousTitle: string, previousDescription: string): Mutation | null {
-    const item = this.item;
-    if (this.action === "create-task") {
-      return {
-        type: "task.create", space_id: item.space_id, base_version: null, expected_fields: {},
-        patch: { container_id: item.id, title, description },
-      };
-    }
-    const patch: Mutation["patch"] = {};
-    const expected: Mutation["expected_fields"] = {};
-    const field = item.kind === "tasks" ? "title" : "name";
-    if (title !== previousTitle) {
-      patch[field] = title;
-      expected[field] = previousTitle;
-    }
-    if (item.kind === "tasks" && description !== previousDescription) {
-      patch.description = description;
-      expected.description = previousDescription;
-    }
-    return Object.keys(patch).length ? {
-      type: item.kind === "tasks" ? "task.update" : "container.update",
-      entity_id: item.id, space_id: item.space_id, base_version: item.version,
-      expected_fields: expected, patch,
-    } : null;
   }
 }
 
@@ -162,7 +106,7 @@ export function renderTask(
     if (stage) row.createEl("span", { text: stage.name, cls: "pending-task-stage" });
   }
   if (writable) {
-    iconButton(row, "pencil", `Edit ${task.title}`, () => new EditDialog(app, store, task, "edit-task").open());
+    iconButton(row, "pencil", `Edit ${task.title}`, () => new TaskEditor(app, store, snapshot, { task }).open());
   }
   if (copy) iconButton(row, "link", `Copy embed for ${task.title}`, () => copyReference({ type: "task", id: task.id }));
 }
@@ -186,9 +130,9 @@ export function renderList(
   const actions = header.createDiv({ cls: "pending-list-actions" });
   renderTaskFilter(actions, filter, onFilterChange);
   if (canWrite(snapshot, list)) {
-    iconButton(actions, "plus", `Add task to ${list.name}`, () => new EditDialog(app, store, list, "create-task").open());
+    iconButton(actions, "plus", `Add task to ${list.name}`, () => new TaskEditor(app, store, snapshot, { list }).open());
     if (workspace && !list.is_scratch && !workspaceRoot) {
-      iconButton(actions, "pencil", `Rename ${list.name}`, () => new EditDialog(app, store, list, "rename-list").open());
+      iconButton(actions, "pencil", `Rename ${list.name}`, () => new RenameListDialog(app, store, list).open());
     }
   }
   if (workspace) iconButton(actions, "link", `Copy embed for ${list.name}`, () => copyReference({ type: "list", id: list.id }));
