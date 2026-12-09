@@ -5,7 +5,7 @@ import { EmbedPicker, PendingEmbed } from "./embed";
 import { markdownReference, parseReference } from "./references";
 import { defaultSettings, PendingSettings, type ConnectionSettings } from "./settings";
 import { PendingStore } from "./store";
-import { PendingView, pendingViewType } from "./workspace";
+import { openPendingSidebar, PendingView, pendingViewType } from "./workspace";
 
 export default class PendingPlugin extends Plugin {
   settings = defaultSettings;
@@ -28,6 +28,13 @@ export default class PendingPlugin extends Plugin {
     const open = () => { void this.openWorkspace().catch((error: unknown) => new Notice(describeError(error))); };
     this.addRibbonIcon(pendingIcon, "Open Pending", open);
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
+    this.addCommand({
+      id: "open-sidebar", name: "Open Pending in right sidebar",
+      callback: () => { void openPendingSidebar(this.app); },
+    });
+    this.registerInterval(window.setInterval(() => {
+      if (!document.hidden) void this.store.refreshIfActive();
+    }, 90000));
     this.addCommand({
       id: "insert-embed",
       name: "Insert task or list embed",
@@ -69,7 +76,7 @@ export default class PendingPlugin extends Plugin {
 
   private async openWorkspace(): Promise<void> {
     const { workspace } = this.app;
-    const leaf = workspace.getLeavesOfType(pendingViewType)[0] ?? workspace.getLeaf("tab");
+    const leaf = workspace.getLeavesOfType(pendingViewType).find((item) => item.getRoot() === workspace.rootSplit) ?? workspace.getLeaf("tab");
     if (leaf.getViewState().type !== pendingViewType) {
       await leaf.setViewState({ type: pendingViewType, active: true });
     }

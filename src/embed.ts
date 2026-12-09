@@ -51,7 +51,7 @@ export class PendingEmbed extends MarkdownRenderChild {
     if (reference.type === "task") {
       const task = snapshot.tasks.find((item) => item.id === reference.id);
       if (task) {
-        renderTask(containerEl, task, snapshot, store, this.app, false);
+        renderTask(containerEl, task, snapshot, store, this.app);
         return;
       }
     }

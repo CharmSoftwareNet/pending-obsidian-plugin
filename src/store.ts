@@ -43,13 +43,21 @@ export class PendingStore {
     return () => this.listeners.delete(listener);
   }
 
-  async refresh(): Promise<void> {
+  async refreshIfActive(): Promise<void> {
+    if (this.listeners.size && this.snapshot) await this.refresh(true);
+  }
+
+  async refresh(background = false): Promise<void> {
     const api = this.api;
     if (!api || this.writing) return;
     if (this.reading) return this.reading;
+    const previousError = this.error;
+    let changed = false;
     this.error = "";
     this.reading = api.read().then((snapshot) => {
-      if (this.api === api) this.snapshot = snapshot;
+      if (this.api !== api) return;
+      changed = !background || JSON.stringify(this.snapshot) !== JSON.stringify(snapshot);
+      if (changed) this.snapshot = snapshot;
     }).catch((error: unknown) => {
       if (this.api !== api) return;
       if (error instanceof PendingError && [401, 403].includes(error.status)) {
@@ -59,9 +67,9 @@ export class PendingStore {
     }).finally(() => {
       if (this.api !== api) return;
       this.reading = null;
-      this.notify();
+      if (!background || changed || previousError !== this.error) this.notify();
     });
-    this.notify();
+    if (!background) this.notify();
     return this.reading;
   }
 

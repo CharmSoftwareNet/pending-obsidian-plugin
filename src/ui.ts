@@ -4,7 +4,7 @@ import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { TaskEditor } from "./task-editor";
-import { groupVisibleTasks, taskFilters, type TaskFilter } from "./task-filters";
+import { groupVisibleTasks, localDay, taskFilters, type TaskFilter } from "./task-filters";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
   const button = parent.createEl("button", {
@@ -29,7 +29,7 @@ export function copyReference(reference: Reference): void {
   );
 }
 
-class RenameListDialog extends Modal {
+export class RenameListDialog extends Modal {
   constructor(app: App, private readonly store: PendingStore, private readonly list: Container) {
     super(app);
   }
@@ -77,10 +77,61 @@ class RenameListDialog extends Modal {
   }
 }
 
+export interface RowOptions {
+  select?: (task: Task) => void;
+  selectedId?: string;
+  location?: string;
+}
+
+function editTitle(host: HTMLElement, task: Task, store: PendingStore): void {
+  if (host.querySelector("input")) return;
+  const original = Array.from(host.children);
+  host.empty();
+  const field = host.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title" } });
+  field.value = task.title;
+  const cancel = () => {
+    host.replaceChildren(...original);
+    host.querySelector("button")?.focus();
+  };
+  const save = async () => {
+    const value = field.value.trim();
+    if (field.disabled) return;
+    if (!value) { new Notice("Enter a task title."); field.focus(); return; }
+    if (value === task.title) { cancel(); return; }
+    field.disabled = true;
+    try {
+      await store.mutate({
+        type: "task.update", entity_id: task.id, space_id: task.space_id, base_version: task.version,
+        expected_fields: { title: task.title }, patch: { title: value },
+      });
+      cancel();
+    } catch (error) {
+      field.disabled = false;
+      field.focus();
+      new Notice(describeError(error));
+    }
+  };
+  field.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Enter") void save();
+      else cancel();
+    }
+  });
+  iconButton(host, "check", "Save title", () => { void save(); });
+  iconButton(host, "x", "Cancel rename", cancel);
+  field.focus();
+  field.select();
+}
+
 export function renderTask(
-  parent: HTMLElement, task: Task, snapshot: Snapshot, store: PendingStore, app: App, copy: boolean,
+  parent: HTMLElement, task: Task, snapshot: Snapshot, store: PendingStore, app: App, options: RowOptions = {},
 ): void {
   const row = parent.createDiv({ cls: "pending-task-row" });
+  row.dataset.task = task.id;
+  row.toggleClass("is-selected", options.selectedId === task.id);
   const writable = canWrite(snapshot, task);
   const done = task.stage_category === "done";
   const completion = row.createEl("input", {
@@ -99,16 +150,89 @@ export function renderTask(
       new Notice(describeError(error));
     }
   });
-  const title = row.createEl("span", { text: task.title, cls: "pending-task-name" });
+  const body = row.createDiv({ cls: "pending-row-body" });
+  const open = () => {
+    if (options.select) options.select(task);
+    else new TaskEditor(app, store, snapshot, { task }).open();
+  };
+  const title = writable || options.select
+    ? body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } })
+    : body.createSpan({ cls: "pending-task-name" });
+  title.createSpan({ text: task.title });
   if (done) title.addClass("is-done");
+  title.addEventListener("click", open);
+  const metadata = title.createSpan({ cls: "pending-metadata" });
+  const detail = (icon: string, label: string, cls = "") => {
+    const part = metadata.createSpan({ cls });
+    setIcon(part.createSpan({ cls: "pending-leading-icon" }), icon);
+    part.createSpan({ text: label });
+  };
+  if (options.location) detail("list", options.location);
+  if (task.scheduled) {
+    const { date, time } = task.scheduled;
+    const today = localDay();
+    const label = date === today ? "Today" : new Date(date + "T12:00:00").toLocaleDateString(undefined,
+      { month: "short", day: "numeric", year: date.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined });
+    detail("calendar", time ? label + " " + time.slice(0, 5) : label, !done && date < today ? "is-overdue" : "");
+  }
+  if (task.priority) detail("zap", ["", "Low", "Medium", "High"][task.priority], "priority-" + task.priority);
+  if (task.recurrence) detail("repeat", task.recurrence.phrase || "Repeats");
   if (task.stage_category === "pending") {
-    const stage = snapshot.capabilities.stages.find((item) => item.id === task.stage_id);
-    if (stage) row.createEl("span", { text: stage.name, cls: "pending-task-stage" });
+    detail("clock", snapshot.capabilities.stages.find((item) => item.id === task.stage_id)?.name ?? "Pending");
   }
-  if (writable) {
-    iconButton(row, "pencil", `Edit ${task.title}`, () => new TaskEditor(app, store, snapshot, { task }).open());
+  if (task.labels?.length) detail("tags", task.labels.map((item) => item.name).join(", "));
+  if (task.assignee_display) detail("user-round", task.assignee_display);
+  const menu = () => {
+    const actions = new Menu();
+    if (writable) {
+      actions.addItem((item) => item.setTitle("Edit task").setIcon("pencil").onClick(open));
+      actions.addItem((item) => item.setTitle("Rename task").setIcon("text-cursor-input").onClick(() => editTitle(body, task, store)));
+      const list = snapshot.containers.find((item) => item.id === task.container_id);
+      if (list && canWrite(snapshot, list)) actions.addItem((item) => item.setTitle("Add subtask").setIcon("list-plus")
+        .onClick(() => new TaskEditor(app, store, snapshot, { list, parent: task }).open()));
+    }
+    actions.addItem((item) => item.setTitle("Copy task embed").setIcon("link")
+      .onClick(() => copyReference({ type: "task", id: task.id })));
+    actions.addItem((item) => item.setTitle("Open in Pending").setIcon("external-link")
+      .onClick(() => { window.open(store.taskUrl(task.id), "_blank", "noopener,noreferrer"); }));
+    return actions;
+  };
+  title.addEventListener("keydown", (event) => {
+    if (writable && event.key === "F2") {
+      event.preventDefault();
+      editTitle(body, task, store);
+    }
+  });
+  row.addEventListener("contextmenu", (event) => {
+    if (body.querySelector("input")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu().showAtMouseEvent(event);
+  });
+  const more = iconButton(row, "more-horizontal", "Actions for " + task.title, () => showMenu(more, menu()));
+  more.addClass("pending-row-actions");
+}
+
+export function showMenu(trigger: HTMLElement, menu: Menu): void {
+  const rect = trigger.getBoundingClientRect();
+  menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
+}
+
+export function renderTaskTree(parent: HTMLElement, tasks: Task[], filter: TaskFilter, snapshot: Snapshot,
+  store: PendingStore, app: App, options: RowOptions = {}, names?: Map<string, string>): void {
+  const byParent = groupVisibleTasks(tasks, filter);
+  if (!byParent.size) {
+    const message = filter === "completed" ? "No completed tasks." : filter === "incomplete" ? "No incomplete tasks." : "No tasks.";
+    parent.createEl("p", { text: message, cls: "pending-status" });
+    return;
   }
-  if (copy) iconButton(row, "link", `Copy embed for ${task.title}`, () => copyReference({ type: "task", id: task.id }));
+  const appendTasks = (target: HTMLElement, parentId: string | null): void => {
+    for (const task of byParent.get(parentId) ?? []) {
+      renderTask(target, task, snapshot, store, app, { ...options, location: names?.get(task.container_id ?? "") });
+      if (byParent.has(task.id)) appendTasks(target.createDiv({ cls: "pending-subtasks" }), task.id);
+    }
+  };
+  appendTasks(parent.createDiv({ cls: "pending-task-list" }), null);
 }
 
 export function renderList(
@@ -116,14 +240,12 @@ export function renderList(
   options: {
     filter: TaskFilter;
     onFilterChange: (filter: TaskFilter) => void;
-    workspace?: boolean;
-    workspaceRoot?: boolean;
     refresh?: boolean;
   },
 ): void {
-  const { workspace, workspaceRoot, filter, onFilterChange } = options;
+  const { filter, onFilterChange } = options;
   const header = parent.createDiv({ cls: "pending-list-header" });
-  const heading = header.createEl(workspace ? "h2" : "h4", { cls: "pending-list-heading" });
+  const heading = header.createEl("h4", { cls: "pending-list-heading" });
   const icon = heading.createSpan({ cls: "pending-leading-icon" });
   setIcon(icon, "list");
   heading.createSpan({ text: list.name });
@@ -131,36 +253,16 @@ export function renderList(
   renderTaskFilter(actions, filter, onFilterChange);
   if (canWrite(snapshot, list)) {
     iconButton(actions, "plus", `Add task to ${list.name}`, () => new TaskEditor(app, store, snapshot, { list }).open());
-    if (workspace && !list.is_scratch && !workspaceRoot) {
-      iconButton(actions, "pencil", `Rename ${list.name}`, () => new RenameListDialog(app, store, list).open());
-    }
   }
-  if (workspace) iconButton(actions, "link", `Copy embed for ${list.name}`, () => copyReference({ type: "list", id: list.id }));
   if (options.refresh) {
     const refresh = iconButton(actions, "refresh-cw", "Refresh Pending embed", () => { void store.refresh(); });
     refresh.disabled = store.loading || !store.connected;
   }
   const tasks = ordered(snapshot.tasks.filter((task) => task.container_id === list.id));
-  const byParent = groupVisibleTasks(tasks, filter);
-  if (!byParent.size) {
-    const message = {
-      incomplete: "No incomplete tasks.",
-      completed: "No completed tasks.",
-      all: "No tasks in this list.",
-    }[filter];
-    parent.createEl("p", { text: tasks.length ? message : "No tasks in this list.", cls: "pending-status" });
-    return;
-  }
-  const appendTasks = (target: HTMLElement, parentId: string | null): void => {
-    for (const task of byParent.get(parentId) ?? []) {
-      renderTask(target, task, snapshot, store, app, Boolean(workspace));
-      if (byParent.has(task.id)) appendTasks(target.createDiv({ cls: "pending-subtasks" }), task.id);
-    }
-  };
-  appendTasks(parent.createDiv({ cls: "pending-task-list" }), null);
+  renderTaskTree(parent, tasks, filter, snapshot, store, app);
 }
 
-function renderTaskFilter(parent: HTMLElement, filter: TaskFilter, onChange: (next: TaskFilter) => void): void {
+export function renderTaskFilter(parent: HTMLElement, filter: TaskFilter, onChange: (next: TaskFilter) => void): void {
   const button = parent.createEl("button", {
     cls: "pending-filter-trigger",
     attr: {

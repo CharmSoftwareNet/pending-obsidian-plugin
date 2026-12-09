@@ -1,78 +1,131 @@
 :where(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal) {
-  --pending-paper: #f5f4fc;
-  --pending-surface: #fff;
-  --pending-sidebar: #eeebfa;
-  --pending-soft: #e9e1ff;
-  --pending-ink: #252039;
-  --pending-muted: #69617d;
-  --pending-accent: #6d28d9;
-  --pending-line: #ded8ed;
-  --pending-raised: #faf9ff;
-  --pending-violet: #7c3aed;
-  --pending-danger: #b42345;
-  --pending-folder: #a15b05;
-  --pending-list-icon: #087e96;
-  --pending-pink: #c02680;
-  --pending-on-accent: #fff;
-  color: var(--pending-ink);
+  --pending-paper: var(--background-primary);
+  --pending-surface: var(--background-primary);
+  --pending-raised: var(--background-secondary);
+  --pending-line: var(--background-modifier-border);
+  --pending-ink: var(--text-normal);
+  --pending-muted: var(--text-muted);
+  --pending-soft: var(--background-modifier-hover);
+  --pending-accent: var(--text-accent);
+  --pending-primary: var(--interactive-accent);
+  --pending-primary-hover: var(--interactive-accent-hover);
+  --pending-danger: var(--text-error);
+  --pending-list-icon: var(--color-cyan);
+  --pending-folder: var(--color-orange);
+  --pending-pink: var(--color-red);
+  --pending-control-height: 34px;
+  --pending-editor-inset: 14px;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
 }
 
-.theme-dark :where(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal) {
-  --pending-paper: #171424;
-  --pending-surface: #231f34;
-  --pending-sidebar: #1d192e;
-  --pending-soft: #3a2b59;
-  --pending-ink: #f3efff;
-  --pending-muted: #bcb2d1;
-  --pending-accent: #c4a1ff;
-  --pending-line: #443958;
-  --pending-raised: #2a243e;
-  --pending-violet: #b894ff;
-  --pending-danger: #ff97b4;
-  --pending-folder: #ffcc77;
-  --pending-list-icon: #69deed;
-  --pending-pink: #ff93cf;
-  --pending-on-accent: #24123c;
-}
-
-.view-content.pending-workspace {
-  padding: clamp(12px, 2vw, 24px);
-  container-type: inline-size;
-  background-color: var(--pending-paper);
-}
-
-.pending-toolbar,
-.pending-list-header,
-.pending-list-heading,
-.pending-list-actions,
-.pending-task-row,
-.pending-toolbar h1 {
+.workspace-leaf-content .view-content.pending-workspace {
   display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--background-primary);
+  container: pending / inline-size;
 }
 
-.pending-toolbar {
-  justify-content: space-between;
-  margin-block-end: var(--size-4-3);
-  padding-block-end: var(--size-4-3);
-  border-block-end: 1px solid var(--pending-line);
+.pending-tree,
+.pending-center,
+.pending-details {
+  min-width: 0;
+  min-height: 0;
 }
 
-.pending-toolbar h1,
-.pending-list-heading {
-  margin: 0;
-  color: var(--pending-ink);
+.pending-tree {
+  flex: 0 0 clamp(196px, 21%, 270px);
+  padding: 0 8px 12px;
+  border-inline-end: 1px solid var(--divider-color);
+  background: var(--background-secondary);
+  overflow: auto;
+}
+
+.pending-workspace:not(.is-collapsed) .pending-show-lists,
+.pending-workspace.is-collapsed:not(.is-browsing) .pending-tree,
+.pending-workspace:not(.has-details) .pending-details {
+  display: none;
+}
+
+.pending-center,
+.pending-details {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.pending-center {
+  container: tasklist / inline-size;
+}
+
+.pending-details {
+  flex: 0 0 clamp(340px, 34%, 480px);
+  border-inline-start: 1px solid var(--divider-color);
+  background: var(--background-primary);
+  container: details / inline-size;
+}
+
+body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-workspace {
+  padding-bottom: var(--status-bar-height, 26px);
+}
+
+.pending-readonly {
+  padding: 14px;
+  overflow: auto;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.pending-toolbar h1 {
-  font-weight: 750;
-  letter-spacing: -0.025em;
+.pending-pane-heading,
+.pending-list-header,
+.pending-list-actions,
+.pending-list-heading,
+.pending-search-bar,
+.pending-task-row,
+.pending-search,
+.pending-quick,
+.pending-metadata,
+.pending-metadata > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
-.pending-toolbar h1 .pending-leading-icon {
-  color: var(--pending-accent);
+.pending-pane-heading {
+  padding: 10px 14px;
+  min-height: 50px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+}
+
+.pending-tree .pending-pane-heading {
+  padding-inline: 8px 0;
+}
+
+.pending-details .pending-pane-heading {
+  border-bottom: 1px solid var(--divider-color);
+}
+
+.pending-pane-heading strong,
+.pending-list-heading {
+  flex: 1 1 auto;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.pending-pane-heading .pending-list-heading,
+.pending-embed .pending-list-heading {
+  font-size: var(--font-ui-medium);
+  line-height: 1.4;
+  font-weight: var(--font-semibold);
+  margin: 0;
 }
 
 .pending-leading-icon,
@@ -80,244 +133,282 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 auto;
+  flex: none;
+  color: var(--icon-color);
+  --icon-size: var(--icon-s);
 }
 
-.pending-leading-icon {
-  color: var(--pending-muted);
+.pending-icon-button.is-favorite svg {
+  fill: currentColor;
+  color: var(--color-yellow);
 }
 
-.pending-icon-button {
-  color: var(--pending-muted);
-  min-width: 28px;
-  min-height: 28px;
+.pending-section {
+  margin: 16px 8px 6px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
 }
 
-.pending-icon-button:hover:not(:disabled),
-.pending-icon-button:focus-visible,
-.pending-icon-button:focus-visible svg {
-  color: var(--pending-accent);
-}
-
-.pending-icon-button:hover:not(:disabled) {
-  background: var(--pending-soft);
-}
-
-.pending-icon-button:disabled {
-  opacity: 0.5;
-}
-
-.pending-columns {
-  display: grid;
-  grid-template-columns: clamp(184px, 24%, 280px) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--size-4-4);
-}
-
-.pending-tree,
-.pending-embed {
-  min-width: 0;
-  border: 1px solid var(--pending-line);
-  border-radius: 12px;
-  padding: var(--size-4-3);
-}
-
-.pending-tree {
-  background: var(--pending-sidebar);
-}
-
-.pending-list {
-  min-width: 0;
-}
-
-.pending-embed {
-  background: var(--pending-paper);
-}
-
-.pending-tree button.pending-tree-row {
+.pending-tree button.pending-tree-row,
+.pending-task-row button.pending-task-name {
   all: unset;
 }
 
-.pending-tree :is(button, summary).pending-tree-row {
-  display: grid;
-  grid-template-columns: 0.625rem var(--icon-s, 16px) minmax(0, 1fr);
+.pending-tree :is(summary, button).pending-tree-row {
+  display: flex;
   align-items: center;
-  gap: var(--size-4-2);
   box-sizing: border-box;
   width: 100%;
   min-height: 30px;
-  padding: var(--size-4-1) var(--size-4-2);
-  border-radius: 8px;
-  color: var(--pending-ink);
-  cursor: pointer;
-  font-size: var(--nav-item-size, var(--font-ui-small));
-  line-height: var(--line-height-tight, 1.3);
-  text-align: start;
-  white-space: normal;
+  padding: var(--nav-item-padding, 4px 8px);
+  gap: 7px;
+  border-radius: var(--nav-item-radius, 5px);
+  font-size: var(--nav-item-size);
+  line-height: var(--line-height-tight);
+  cursor: var(--cursor);
+  color: var(--nav-item-color);
   overflow-wrap: anywhere;
 }
 
 .pending-tree .pending-tree-row::before {
   content: "";
+  flex: 0 0 8px;
 }
 
 .pending-tree summary.pending-tree-row::before {
-  color: var(--pending-muted);
   content: "▸";
+  color: var(--nav-collapse-icon-color, var(--text-faint));
 }
 
-.pending-tree details[open] > summary.pending-tree-row::before {
-  content: "▾";
-}
-
-.pending-tree .pending-tree-row .pending-leading-icon {
-  --icon-size: var(--icon-s, 16px);
-}
-
-.pending-tree summary .pending-leading-icon {
-  color: var(--pending-folder);
-}
-
-.pending-tree button .pending-leading-icon,
-.pending-list-heading .pending-leading-icon {
-  color: var(--pending-list-icon);
-}
-
-.pending-tree .pending-tree-row:hover {
-  background-color: var(--pending-soft);
-}
+.pending-tree details[open] > summary.pending-tree-row::before { content: "▾"; }
+.pending-tree .pending-tree-row:hover { background: var(--nav-item-background-hover); }
 
 .pending-tree .pending-tree-row[aria-current="true"] {
-  background-color: var(--pending-soft);
-  color: var(--pending-accent);
-  box-shadow: inset 2px 0 var(--pending-accent);
+  background: var(--nav-item-background-active, var(--background-modifier-hover));
+  color: var(--nav-item-color-active, var(--text-normal));
+  font-weight: var(--nav-item-weight-active, var(--font-medium));
 }
 
-.pending-tree .pending-tree-row:focus-visible,
-.pending-filter-trigger:focus-visible,
-.pending-icon-button:focus-visible {
-  outline: 2px solid var(--pending-accent);
-  outline-offset: -1px;
+.pending-tree .pending-tree-row[aria-current="true"] .pending-leading-icon {
+  color: var(--text-accent);
 }
 
 .pending-tree-children,
 .pending-subtasks {
-  padding-inline-start: var(--size-4-3);
-  margin-inline-start: var(--size-4-1);
-  border-inline-start: 1px solid var(--pending-line);
+  margin-inline-start: 13px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--nav-indentation-guide-color, var(--background-modifier-border));
 }
 
-.pending-list-header {
+.pending-search-bar {
   flex-wrap: wrap;
-  margin-block-end: var(--size-4-3);
+  padding: 2px 14px 12px;
+  border-bottom: 1px solid var(--divider-color);
 }
 
-.pending-list-heading {
-  flex: 1 1 10ch;
+.pending-search,
+.pending-quick {
+  flex: 1 1 128px;
   min-width: 0;
-  font-weight: 700;
-  line-height: 1.3;
+  padding-inline: 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--input-radius);
+  background: var(--background-modifier-form-field);
 }
 
-.pending-list-actions {
-  flex-wrap: wrap;
-  gap: var(--size-4-1);
+.pending-search:focus-within,
+.pending-quick:focus-within {
+  border-color: var(--background-modifier-border-focus);
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
-.pending-list-actions button.pending-filter-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  min-height: 30px;
-  height: auto;
-  padding: var(--size-4-1) var(--size-4-2);
-  border: 1px solid var(--pending-line);
-  border-radius: 8px;
-  background: var(--pending-surface);
-  box-shadow: none;
-  color: var(--pending-ink);
-  white-space: nowrap;
-}
-
-.pending-list-actions button.pending-filter-trigger:hover,
-.pending-list-actions button.pending-filter-trigger[aria-expanded="true"] {
-  border-color: var(--pending-accent);
-  background: var(--pending-soft);
-}
-
-.pending-task-name {
-  flex: 1 1 8ch;
+.pending-workspace :is(.pending-search, .pending-quick) input {
+  width: 100%;
   min-width: 0;
-}
-
-.pending-task-list,
-.pending-subtasks {
-  display: grid;
-  gap: var(--size-4-2);
-}
-
-.pending-task-row {
-  padding: var(--size-4-1) var(--size-4-2);
-  min-height: 40px;
-  border: 1px solid var(--pending-line);
-  border-radius: 12px;
-  background: var(--pending-surface);
-}
-
-.pending-task-row input[type="checkbox"] {
-  --checkbox-color: var(--pending-violet);
-  --checkbox-color-hover: var(--pending-violet);
-  --checkbox-border-color: var(--pending-muted);
-  --checkbox-marker-color: var(--pending-on-accent);
-  --checkbox-radius: 50%;
-  --checkbox-size: 18px;
-  flex: 0 0 auto;
   margin: 0;
-  accent-color: var(--pending-violet);
-}
-
-.pending-task-name {
-  overflow-wrap: anywhere;
-}
-
-.pending-task-name.is-done {
-  color: var(--pending-muted);
-  text-decoration: line-through;
-}
-
-.pending-task-stage,
-.pending-status {
-  color: var(--pending-muted);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   font-size: var(--font-ui-small);
 }
 
-.pending-task-stage {
-  max-inline-size: 30%;
-  overflow-wrap: anywhere;
+.pending-center .pending-quick {
+  margin: 10px 14px;
+  flex: none;
+  min-height: 38px;
 }
 
-.pending-embed-refresh {
-  float: inline-end;
-  margin-inline-start: var(--size-4-1);
+.pending-quick button.pending-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 40%;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: var(--font-ui-small);
 }
 
-.pending-embed::after {
+.pending-quick button.pending-destination:hover { background: var(--background-modifier-hover); }
+.pending-destination > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pending-list-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger:hover,
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger[aria-expanded="true"] {
+  background: var(--background-modifier-hover);
+}
+
+.pending-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 5px 9px 12px;
+}
+
+.pending-task-row {
+  padding: 6px 8px;
+  min-height: 40px;
+  gap: 10px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-tight);
+}
+
+.pending-task-row:hover { background: var(--background-modifier-hover); }
+.pending-task-row.is-selected { background: var(--background-modifier-active-hover, var(--background-modifier-hover)); }
+.pending-task-row.is-selected .pending-task-name { color: var(--text-accent); }
+
+.pending-task-row input[type="checkbox"] {
+  --checkbox-radius: 50%;
+  --checkbox-size: 17px;
+  flex: none;
+  margin: 0;
+}
+
+.pending-row-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.pending-row-body > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-task-row .pending-row-body .pending-task-name {
   display: block;
-  clear: both;
-  content: "";
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  cursor: var(--cursor);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
-.pending-form-error:empty {
-  display: none;
+.pending-task-row .pending-task-name.is-done > span:first-child {
+  color: var(--text-muted);
+  text-decoration: line-through;
 }
 
-.pending-form-error {
-  color: var(--text-error);
+.pending-metadata {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.pending-metadata > span { gap: 4px; }
+.pending-metadata .pending-leading-icon { --icon-size: 13px; color: currentColor; }
+.pending-metadata :is(.is-overdue, .priority-3) { color: var(--text-error); }
+.pending-metadata .priority-2 { color: var(--color-orange); }
+.pending-metadata:empty { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .pending-task-row:not(:hover, :focus-within, .is-selected) .pending-row-actions { opacity: 0; }
+}
+
+.pending-tree .pending-tree-row:focus-visible,
+.pending-task-row button.pending-task-name:focus-visible,
+.pending-icon-button:focus-visible,
+.pending-filter-trigger:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.pending-status {
+  color: var(--text-muted);
+  padding: 6px 14px;
+  font-size: var(--font-ui-small);
+}
+
+.pending-embed {
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  min-width: 0;
+  container: tasklist / inline-size;
+}
+
+.pending-embed-refresh { float: inline-end; }
+.pending-embed::after { display: block; clear: both; content: ""; }
+.pending-form-error:empty { display: none; }
+.pending-form-error { color: var(--text-error); }
+
+@container pending (width < 1040px) {
+  .pending-workspace.has-details:not(.is-browsing) .pending-show-lists { display: inline-flex; }
+  .pending-workspace.has-details:not(.is-browsing) .pending-tree { display: none; }
+  .pending-workspace.has-details.is-browsing .pending-details { display: none; }
+}
+
+@container pending (width < 700px) {
+  .pending-workspace:not(.is-browsing) .pending-show-lists { display: inline-flex; }
+  .pending-workspace:not(.is-browsing) .pending-tree,
+  .pending-workspace.is-browsing .pending-center,
+  .pending-workspace.has-details .pending-center { display: none; }
+  .pending-workspace .pending-tree, .pending-workspace .pending-details { flex: 1 1 100%; border: none; }
+}
+
+@container tasklist (width < 440px) {
+  .pending-pane-heading { padding-inline: 8px; gap: 3px; }
+  .pending-list-heading > .pending-leading-icon, .pending-dock { display: none; }
+  .pending-search-bar { padding-inline: 8px; }
+  .pending-results { padding-inline: 4px; }
+  .pending-task-row { gap: 6px; padding-inline: 5px; }
+  .pending-task-row .pending-metadata { column-gap: 8px; }
+  .pending-center .pending-quick { margin-inline: 8px; padding-inline: 5px; gap: 3px; }
+  .pending-quick .pending-destination .pending-leading-icon { display: none; }
+}
+
+@container tasklist (width < 330px) {
+  .pending-search { flex-basis: 100%; }
+  .pending-pane-heading { flex-wrap: wrap; }
+  .pending-pane-heading .pending-list-heading { min-width: 7ch; }
 }
 
 .modal:is(.pending-task-editor-modal, .pending-task-trash-modal) {
-  --pending-primary: #7132cc;
-  --pending-primary-hover: #833ee0;
   background: var(--pending-paper);
   border: 1px solid var(--pending-line);
   color: var(--pending-ink);
@@ -336,7 +427,7 @@
   color-scheme: light;
 }
 
-.theme-dark .modal.pending-task-editor-modal {
+.theme-dark .pending-task-editor-modal {
   color-scheme: dark;
 }
 
@@ -372,16 +463,20 @@
   overflow: hidden;
 }
 
-.pending-editor-fields {
+.pending-editor-scroll {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--pending-line) transparent;
+}
+
+.pending-editor-fields {
   min-inline-size: 0;
   min-block-size: 0;
   margin: 0;
   padding: 14px var(--pending-editor-inset) 18px;
   border: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--pending-line) transparent;
 }
 
 .pending-editor-fields > section + section,
@@ -409,14 +504,19 @@
   padding-block-end: 6px;
 }
 
+.pending-task-editor-modal .pending-task-editor .setting-item.pending-editor-field:not([hidden]) {
+  margin: 0;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+}
+
 .pending-task-editor .pending-editor-field:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(8.25rem, 1fr) minmax(0, 2fr);
   grid-template-areas: "label control" "details details";
-  column-gap: 12px;
+  gap: 0 12px;
   align-items: start;
-  padding: 4px 0;
-  border: 0;
 }
 
 .pending-editor-field .setting-item-info {
@@ -443,6 +543,7 @@
 .pending-editor-field .setting-item-description {
   grid-area: details;
   margin: 4px 0 0;
+  padding-top: 0;
   color: var(--pending-muted);
   font-size: var(--font-ui-smaller);
   line-height: 1.4;
@@ -556,18 +657,18 @@
   text-overflow: ellipsis;
 }
 
-/* Keep the native calendar and clock targets under the matching leading icons. */
-.pending-editor-control > :is([type="date"], [type="time"])::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0 auto 0 0;
-  inset-inline-start: 0;
-  inset-inline-end: auto;
-  box-sizing: border-box;
-  width: 34px;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+/* Let the host draw the native date and time picker affordances. */
+.pending-editor-control:has(> input:is([type="date"], [type="time"])) > .pending-editor-icon {
+  display: none;
+}
+
+.pending-task-editor .pending-editor-control > input:is([type="date"], [type="time"]) {
+  padding-inline: 10px;
+}
+
+.pending-editor-control option {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
 }
 
 @supports (appearance: base-select) and selector(::picker(select)) {
@@ -644,6 +745,8 @@
 }
 
 .pending-editor-actions {
+  position: relative;
+  flex-shrink: 0;
   justify-content: space-between;
   padding: 10px var(--pending-editor-inset);
   border-block-start: 1px solid var(--pending-line);
@@ -715,15 +818,15 @@
 .pending-task-editor-modal .pending-editor-action.is-primary {
   border-color: var(--pending-primary);
   background: var(--pending-primary);
-  box-shadow: 0 3px 9px #7132cc24;
-  color: #fff;
+  box-shadow: var(--input-shadow);
+  color: var(--text-on-accent);
   font-weight: 600;
 }
 
 .pending-task-editor-modal .pending-editor-action.is-primary:hover:not(:disabled) {
   border-color: var(--pending-primary-hover);
   background: var(--pending-primary-hover);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .pending-editor-action:disabled {
@@ -816,8 +919,19 @@
   padding-block-end: max(8px, var(--safe-area-inset-bottom, 0px));
 }
 
-@container (max-width: 520px) {
-  .pending-columns {
+@container details (width < 520px) {
+  .pending-editor-actions { padding: 8px 12px; gap: 6px; }
+  .pending-editor-tools { width: 100%; justify-content: space-between; }
+  .pending-editor-commit { width: 100%; }
+  .pending-editor-commit .pending-editor-action { flex: 1; justify-content: center; }
+}
+
+@container details (width < 400px) {
+  .pending-task-editor .pending-editor-field:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "label" "control" "details";
+    row-gap: 4px;
   }
+  .pending-editor-field .setting-item-name { min-block-size: 0; }
+  .pending-editor-tools .pending-editor-action.is-quiet { padding-inline: 3px; font-size: var(--font-ui-smaller); }
 }

@@ -8,6 +8,8 @@ export interface TaskEditorTarget {
   task?: Task;
   list?: Container;
   parent?: Task;
+  date?: string;
+  assigneeId?: string;
 }
 
 type Option = [value: string, label: string, icon?: string];
@@ -80,24 +82,43 @@ function pathName(record: Container, byId: Map<string, Container>): string {
 }
 
 export class TaskEditor extends Modal {
-  private readonly newId = crypto.randomUUID();
-  private readonly newOccurrenceId = crypto.randomUUID();
-
-  constructor(
-    app: App, private readonly store: PendingStore,
-    private readonly snapshot: Snapshot, private readonly target: TaskEditorTarget,
-  ) {
+  constructor(app: App, private readonly store: PendingStore, private readonly snapshot: Snapshot,
+    private readonly target: TaskEditorTarget) {
     super(app);
   }
 
   onOpen(): void {
+    this.setTitle(this.target.task ? "Task settings" : this.target.parent ? "Add subtask" : "Add task");
+    this.modalEl.addClass("pending-task-editor-modal");
+    new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl);
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+export class TaskForm {
+  dirty = false;
+  saving = false;
+  private readonly newId = crypto.randomUUID();
+  private readonly newOccurrenceId = crypto.randomUUID();
+
+  constructor(
+    private readonly app: App, private readonly store: PendingStore,
+    private readonly snapshot: Snapshot, readonly target: TaskEditorTarget,
+    private readonly close: () => void,
+  ) {}
+
+  mount(host: HTMLElement): void {
     const { task, parent } = this.target;
     const { snapshot, store } = this;
     const list = this.target.list ?? snapshot.containers.find((item) => item.id === task?.container_id) ?? null;
-    this.setTitle(task ? "Task settings" : parent ? "Add subtask" : "Add task");
-    this.modalEl.addClass("pending-task-editor-modal");
-    const form = this.contentEl.createEl("form", { cls: "pending-task-editor", attr: { novalidate: "" } });
-    const fields = form.createEl("fieldset", { cls: "pending-editor-fields" });
+    const form = host.createEl("form", { cls: "pending-task-editor", attr: { novalidate: "" } });
+    form.addEventListener("input", () => { this.dirty = true; });
+    form.addEventListener("change", () => { this.dirty = true; });
+    const scroll = form.createDiv({ cls: "pending-editor-scroll" });
+    const fields = scroll.createEl("fieldset", { cls: "pending-editor-fields" });
     const taskFields = fields.createEl("section");
     const titleField = setting(taskFields, "text-cursor-input", "Title").setClass("pending-editor-stacked");
     const title = input(titleField, "Title", "text", task?.title);
@@ -171,13 +192,13 @@ export class TaskEditor extends Modal {
     if (task?.assignee_id && task.assignee_id !== actorId) people.push([task.assignee_id, task.assignee_display ?? "Current assignee"]);
     const assigneeField = setting(organize, "user-round", "Assignee")
       .setDesc("Assign to yourself or clear the assignment. Choose other members in Pending.");
-    const assignee = select(assigneeField, "Assignee", people, task?.assignee_id ?? "");
+    const assignee = select(assigneeField, "Assignee", people, task?.assignee_id ?? this.target.assigneeId ?? "");
     assignee.disabled = !!task?.turn_taking;
     const tags = this.tags(organize, task?.space_id ?? list?.space_id);
 
     const scheduleFields = fields.createEl("section");
     new Setting(scheduleFields).setName("Schedule").setHeading();
-    const date = input(setting(scheduleFields, "calendar", "Scheduled date"), "Scheduled date", "date", task?.scheduled?.date);
+    const date = input(setting(scheduleFields, "calendar", "Scheduled date"), "Scheduled date", "date", task?.scheduled?.date ?? this.target.date);
     const time = input(setting(scheduleFields, "clock", "Time"), "Time", "time", task?.scheduled?.time ?? "");
     time.step = "1";
     const zone = input(setting(scheduleFields, "globe", "Time zone"), "Time zone", "text",
@@ -326,6 +347,7 @@ export class TaskEditor extends Modal {
       }
       error.empty();
       const controls = [save, cancel, trash, addSubtask].filter((control): control is HTMLButtonElement => control !== null);
+      this.saving = true;
       fields.disabled = true;
       for (const control of controls) control.disabled = true;
       try {
@@ -337,15 +359,12 @@ export class TaskEditor extends Modal {
         this.close();
       } catch (reason) {
         error.setText(describeError(reason));
+        this.saving = false;
         fields.disabled = false;
         for (const control of controls) control.disabled = false;
       }
     });
-    title.focus();
-  }
-
-  onClose(): void {
-    this.contentEl.empty();
+    title.focus({ preventScroll: true });
   }
 
   private reminder(section: HTMLElement, enabled: boolean): () => TaskNotifications | null | undefined {
@@ -465,6 +484,7 @@ export class TaskEditor extends Modal {
         });
         action(remove, "x");
         remove.addEventListener("click", () => {
+          this.dirty = true;
           chosen = chosen.filter((item) => item.id !== tag.id);
           render();
           text.focus();
@@ -474,6 +494,7 @@ export class TaskEditor extends Modal {
     const addTag = () => {
       const name = text.value.trim();
       if (!name) return;
+      this.dirty = true;
       if (!chosen.some((tag) => tag.name === name)) {
         const tag = known.get(name) ?? { id: crypto.randomUUID(), name };
         known.set(name, tag);
