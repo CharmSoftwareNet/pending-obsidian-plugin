@@ -3,12 +3,15 @@ import type { Container } from "./api";
 import { pendingIcon } from "./brand";
 import { workspaceNavigation } from "./navigation";
 import type { PendingStore } from "./store";
+import { readTaskFilter, type TaskFilter } from "./task-filters";
 import { iconButton, renderList, status } from "./ui";
 
 export const pendingViewType = "pending-workspace";
+const taskFilterKey = "pending-tasks:workspace-filter";
 
 export class PendingView extends ItemView {
   private selectedList: string | null = null;
+  private taskFilter: TaskFilter = "incomplete";
   private readonly folderState = new Map<string, boolean>();
 
   constructor(leaf: WorkspaceLeaf, private readonly store: PendingStore) {
@@ -20,6 +23,7 @@ export class PendingView extends ItemView {
   getIcon(): string { return pendingIcon; }
 
   async onOpen(): Promise<void> {
+    this.taskFilter = readTaskFilter(this.app.loadLocalStorage(taskFilterKey));
     this.contentEl.addClass("pending-workspace");
     this.register(this.store.subscribe(() => this.render()));
     if (!this.store.snapshot) void this.store.refresh();
@@ -90,6 +94,16 @@ export class PendingView extends ItemView {
     };
     branch(navigation, null);
     renderList(columns.createEl("section", { cls: "pending-list" }),
-      list, snapshot, store, this.app, true, workspaceRoots.has(list.id));
+      list, snapshot, store, this.app, {
+        workspace: true,
+        workspaceRoot: workspaceRoots.has(list.id),
+        filter: this.taskFilter,
+        onFilterChange: (filter) => {
+          this.taskFilter = filter;
+          this.app.saveLocalStorage(taskFilterKey, filter);
+          this.render();
+          this.contentEl.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
+        },
+      });
   }
 }

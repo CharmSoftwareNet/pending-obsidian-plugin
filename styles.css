@@ -1,10 +1,44 @@
+:where(.pending-workspace, .pending-embed) {
+  --pending-paper: #f5f4fc;
+  --pending-surface: #fff;
+  --pending-sidebar: #eeebfa;
+  --pending-soft: #e9e1ff;
+  --pending-ink: #252039;
+  --pending-muted: #69617d;
+  --pending-accent: #6d28d9;
+  --pending-line: #ded8ed;
+  --pending-violet: #7c3aed;
+  --pending-folder: #a15b05;
+  --pending-list-icon: #087e96;
+  --pending-on-accent: #fff;
+  color: var(--pending-ink);
+}
+
+.theme-dark :where(.pending-workspace, .pending-embed) {
+  --pending-paper: #171424;
+  --pending-surface: #231f34;
+  --pending-sidebar: #1d192e;
+  --pending-soft: #3a2b59;
+  --pending-ink: #f3efff;
+  --pending-muted: #bcb2d1;
+  --pending-accent: #c4a1ff;
+  --pending-line: #443958;
+  --pending-violet: #b894ff;
+  --pending-folder: #ffcc77;
+  --pending-list-icon: #69deed;
+  --pending-on-accent: #24123c;
+}
+
 .pending-workspace {
   padding: var(--size-4-4);
   container-type: inline-size;
+  background: var(--pending-paper);
 }
 
 .pending-toolbar,
 .pending-list-header,
+.pending-list-heading,
+.pending-list-actions,
 .pending-task-row,
 .pending-toolbar h1 {
   display: flex;
@@ -14,13 +48,25 @@
 
 .pending-toolbar {
   justify-content: space-between;
-  margin-block-end: var(--size-4-4);
+  margin-block-end: var(--size-4-3);
+  padding-block-end: var(--size-4-3);
+  border-block-end: 1px solid var(--pending-line);
 }
 
 .pending-toolbar h1,
-.pending-list-header :is(h2, h4) {
+.pending-list-heading {
   margin: 0;
+  color: var(--pending-ink);
   overflow-wrap: anywhere;
+}
+
+.pending-toolbar h1 {
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.pending-toolbar h1 .pending-leading-icon {
+  color: var(--pending-accent);
 }
 
 .pending-leading-icon,
@@ -32,12 +78,23 @@
 }
 
 .pending-leading-icon {
-  color: var(--text-muted);
+  color: var(--pending-muted);
 }
 
 .pending-icon-button {
+  color: var(--pending-muted);
   min-width: 28px;
   min-height: 28px;
+}
+
+.pending-icon-button:hover:not(:disabled),
+.pending-icon-button:focus-visible,
+.pending-icon-button:focus-visible svg {
+  color: var(--pending-accent);
+}
+
+.pending-icon-button:hover:not(:disabled) {
+  background: var(--pending-soft);
 }
 
 .pending-icon-button:disabled {
@@ -52,12 +109,23 @@
 }
 
 .pending-tree,
-.pending-list,
 .pending-embed {
   min-width: 0;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border: 1px solid var(--pending-line);
+  border-radius: 12px;
   padding: var(--size-4-3);
+}
+
+.pending-tree {
+  background: var(--pending-sidebar);
+}
+
+.pending-list {
+  min-width: 0;
+}
+
+.pending-embed {
+  background: var(--pending-paper);
 }
 
 .pending-tree button.pending-tree-row {
@@ -73,8 +141,8 @@
   width: 100%;
   min-height: 30px;
   padding: var(--size-4-1) var(--size-4-2);
-  border-radius: var(--radius-s);
-  color: var(--nav-item-color, var(--text-normal));
+  border-radius: 8px;
+  color: var(--pending-ink);
   cursor: pointer;
   font-size: var(--nav-item-size, var(--font-ui-small));
   line-height: var(--line-height-tight, 1.3);
@@ -88,7 +156,7 @@
 }
 
 .pending-tree summary.pending-tree-row::before {
-  color: var(--text-muted);
+  color: var(--pending-muted);
   content: "▸";
 }
 
@@ -100,47 +168,106 @@
   --icon-size: var(--icon-s, 16px);
 }
 
+.pending-tree summary .pending-leading-icon {
+  color: var(--pending-folder);
+}
+
+.pending-tree button .pending-leading-icon,
+.pending-list-heading .pending-leading-icon {
+  color: var(--pending-list-icon);
+}
+
 .pending-tree .pending-tree-row:hover {
-  background-color: var(--nav-item-background-hover, var(--background-modifier-hover));
+  background-color: var(--pending-soft);
 }
 
 .pending-tree .pending-tree-row[aria-current="true"] {
-  background-color: var(--nav-item-background-active, var(--background-modifier-hover));
-  color: var(--nav-item-color-active, var(--text-normal));
+  background-color: var(--pending-soft);
+  color: var(--pending-accent);
+  box-shadow: inset 2px 0 var(--pending-accent);
 }
 
-.pending-tree .pending-tree-row:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: -2px;
+.pending-tree .pending-tree-row:focus-visible,
+.pending-filter-trigger:focus-visible,
+.pending-icon-button:focus-visible {
+  outline: 2px solid var(--pending-accent);
+  outline-offset: -1px;
 }
 
 .pending-tree-children,
 .pending-subtasks {
   padding-inline-start: var(--size-4-3);
   margin-inline-start: var(--size-4-1);
-  border-inline-start: 1px solid var(--background-modifier-border);
+  border-inline-start: 1px solid var(--pending-line);
 }
 
 .pending-list-header {
   flex-wrap: wrap;
-  margin-block-end: var(--size-4-2);
+  margin-block-end: var(--size-4-3);
 }
 
-.pending-list-header :is(h2, h4),
+.pending-list-heading {
+  flex: 1 1 10ch;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pending-list-actions {
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.pending-list-actions button.pending-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: 30px;
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+  border: 1px solid var(--pending-line);
+  border-radius: 8px;
+  background: var(--pending-surface);
+  box-shadow: none;
+  color: var(--pending-ink);
+  white-space: nowrap;
+}
+
+.pending-list-actions button.pending-filter-trigger:hover,
+.pending-list-actions button.pending-filter-trigger[aria-expanded="true"] {
+  border-color: var(--pending-accent);
+  background: var(--pending-soft);
+}
+
 .pending-task-name {
   flex: 1 1 8ch;
   min-width: 0;
 }
 
+.pending-task-list,
+.pending-subtasks {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
 .pending-task-row {
-  padding-block: var(--size-4-1);
-  min-height: 34px;
-  border-block-end: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-1) var(--size-4-2);
+  min-height: 40px;
+  border: 1px solid var(--pending-line);
+  border-radius: 12px;
+  background: var(--pending-surface);
 }
 
 .pending-task-row input[type="checkbox"] {
+  --checkbox-color: var(--pending-violet);
+  --checkbox-color-hover: var(--pending-violet);
+  --checkbox-border-color: var(--pending-muted);
+  --checkbox-marker-color: var(--pending-on-accent);
+  --checkbox-radius: 50%;
+  --checkbox-size: 18px;
   flex: 0 0 auto;
   margin: 0;
+  accent-color: var(--pending-violet);
 }
 
 .pending-task-name {
@@ -148,13 +275,13 @@
 }
 
 .pending-task-name.is-done {
-  color: var(--text-muted);
+  color: var(--pending-muted);
   text-decoration: line-through;
 }
 
 .pending-task-stage,
 .pending-status {
-  color: var(--text-muted);
+  color: var(--pending-muted);
   font-size: var(--font-ui-small);
 }
 

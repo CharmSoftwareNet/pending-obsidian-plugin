@@ -3,9 +3,12 @@ import type { Snapshot } from "./api";
 import { workspaceNavigation } from "./navigation";
 import { type Reference } from "./references";
 import type { PendingStore } from "./store";
+import type { TaskFilter } from "./task-filters";
 import { iconButton, renderList, renderTask, status } from "./ui";
 
 export class PendingEmbed extends MarkdownRenderChild {
+  private taskFilter: TaskFilter = "incomplete";
+
   constructor(
     private readonly app: App, element: HTMLElement,
     private readonly store: PendingStore, private readonly reference: Reference,
@@ -23,22 +26,32 @@ export class PendingEmbed extends MarkdownRenderChild {
   private render(): void {
     const { containerEl, store, reference } = this;
     containerEl.empty();
+    const snapshot = store.snapshot;
+    const list = reference.type === "list"
+      ? snapshot?.containers.find((item) => item.id === reference.id && item.container_type === "list")
+      : null;
+    if (list && snapshot) {
+      if (store.error) status(containerEl, store);
+      renderList(containerEl, list, snapshot, store, this.app, {
+        refresh: true,
+        filter: this.taskFilter,
+        onFilterChange: (filter) => {
+          this.taskFilter = filter;
+          this.render();
+          containerEl.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
+        },
+      });
+      return;
+    }
     const refresh = iconButton(containerEl, "refresh-cw", "Refresh Pending embed", () => { void store.refresh(); });
     refresh.addClass("pending-embed-refresh");
     refresh.disabled = store.loading || !store.connected;
-    const snapshot = store.snapshot;
     if (!snapshot || store.error) status(containerEl, store);
     if (!snapshot) return;
     if (reference.type === "task") {
       const task = snapshot.tasks.find((item) => item.id === reference.id);
       if (task) {
         renderTask(containerEl, task, snapshot, store, this.app, false);
-        return;
-      }
-    } else {
-      const list = snapshot.containers.find((item) => item.id === reference.id && item.container_type === "list");
-      if (list) {
-        renderList(containerEl, list, snapshot, store, this.app, false);
         return;
       }
     }

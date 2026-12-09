@@ -1,8 +1,9 @@
-import { App, Modal, Notice, Setting, setIcon } from "obsidian";
+import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, taskCompletion, type Container, type Mutation, type Snapshot, type Task } from "./api";
 import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
+import { groupVisibleTasks, taskFilters, type TaskFilter } from "./task-filters";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
   const button = parent.createEl("button", {
@@ -167,38 +168,76 @@ export function renderTask(
 }
 
 export function renderList(
-  parent: HTMLElement, list: Container, snapshot: Snapshot, store: PendingStore, app: App, workspace: boolean,
-  workspaceRoot = false,
+  parent: HTMLElement, list: Container, snapshot: Snapshot, store: PendingStore, app: App,
+  options: {
+    filter: TaskFilter;
+    onFilterChange: (filter: TaskFilter) => void;
+    workspace?: boolean;
+    workspaceRoot?: boolean;
+    refresh?: boolean;
+  },
 ): void {
+  const { workspace, workspaceRoot, filter, onFilterChange } = options;
   const header = parent.createDiv({ cls: "pending-list-header" });
-  const icon = header.createSpan({ cls: "pending-leading-icon" });
+  const heading = header.createEl(workspace ? "h2" : "h4", { cls: "pending-list-heading" });
+  const icon = heading.createSpan({ cls: "pending-leading-icon" });
   setIcon(icon, "list");
-  header.createEl(workspace ? "h2" : "h4", { text: list.name });
+  heading.createSpan({ text: list.name });
+  const actions = header.createDiv({ cls: "pending-list-actions" });
+  renderTaskFilter(actions, filter, onFilterChange);
   if (canWrite(snapshot, list)) {
-    iconButton(header, "plus", `Add task to ${list.name}`, () => new EditDialog(app, store, list, "create-task").open());
+    iconButton(actions, "plus", `Add task to ${list.name}`, () => new EditDialog(app, store, list, "create-task").open());
     if (workspace && !list.is_scratch && !workspaceRoot) {
-      iconButton(header, "pencil", `Rename ${list.name}`, () => new EditDialog(app, store, list, "rename-list").open());
+      iconButton(actions, "pencil", `Rename ${list.name}`, () => new EditDialog(app, store, list, "rename-list").open());
     }
   }
-  if (workspace) iconButton(header, "link", `Copy embed for ${list.name}`, () => copyReference({ type: "list", id: list.id }));
-  const tasks = ordered(snapshot.tasks.filter((task) => task.container_id === list.id));
-  if (!tasks.length) {
-    parent.createEl("p", { text: "No tasks in this list.", cls: "pending-status" });
-    return;
+  if (workspace) iconButton(actions, "link", `Copy embed for ${list.name}`, () => copyReference({ type: "list", id: list.id }));
+  if (options.refresh) {
+    const refresh = iconButton(actions, "refresh-cw", "Refresh Pending embed", () => { void store.refresh(); });
+    refresh.disabled = store.loading || !store.connected;
   }
-  const ids = new Set(tasks.map((task) => task.id));
-  const byParent = new Map<string | null, Task[]>();
-  for (const task of tasks) {
-    const key = task.parent_id && ids.has(task.parent_id) ? task.parent_id : null;
-    const siblings = byParent.get(key) ?? [];
-    siblings.push(task);
-    byParent.set(key, siblings);
+  const tasks = ordered(snapshot.tasks.filter((task) => task.container_id === list.id));
+  const byParent = groupVisibleTasks(tasks, filter);
+  if (!byParent.size) {
+    const message = {
+      incomplete: "No incomplete tasks.",
+      completed: "No completed tasks.",
+      all: "No tasks in this list.",
+    }[filter];
+    parent.createEl("p", { text: tasks.length ? message : "No tasks in this list.", cls: "pending-status" });
+    return;
   }
   const appendTasks = (target: HTMLElement, parentId: string | null): void => {
     for (const task of byParent.get(parentId) ?? []) {
-      renderTask(target, task, snapshot, store, app, workspace);
+      renderTask(target, task, snapshot, store, app, Boolean(workspace));
       if (byParent.has(task.id)) appendTasks(target.createDiv({ cls: "pending-subtasks" }), task.id);
     }
   };
   appendTasks(parent.createDiv({ cls: "pending-task-list" }), null);
+}
+
+function renderTaskFilter(parent: HTMLElement, filter: TaskFilter, onChange: (next: TaskFilter) => void): void {
+  const button = parent.createEl("button", {
+    cls: "pending-filter-trigger",
+    attr: {
+      type: "button",
+      "aria-label": `Filter tasks: ${taskFilters[filter].label}`,
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+    },
+  });
+  setIcon(button.createSpan({ cls: "pending-leading-icon" }), "sliders-horizontal");
+  button.createSpan({ text: taskFilters[filter].label });
+  setIcon(button.createSpan({ cls: "pending-leading-icon" }), "chevron-down");
+  button.addEventListener("click", () => {
+    const menu = new Menu().setUseNativeMenu(false);
+    for (const key of Object.keys(taskFilters) as TaskFilter[]) {
+      const { icon, label } = taskFilters[key];
+      menu.addItem((item) => item.setTitle(label).setIcon(icon).setChecked(key === filter).onClick(() => onChange(key)));
+    }
+    menu.onHide(() => button.setAttribute("aria-expanded", "false"));
+    button.setAttribute("aria-expanded", "true");
+    const rect = button.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+  });
 }
