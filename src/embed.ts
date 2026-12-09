@@ -1,0 +1,82 @@
+import { App, FuzzySuggestModal, MarkdownRenderChild } from "obsidian";
+import type { Snapshot } from "./api";
+import { type Reference } from "./references";
+import type { PendingStore } from "./store";
+import { iconButton, renderList, renderTask, status } from "./ui";
+
+export class PendingEmbed extends MarkdownRenderChild {
+  constructor(
+    private readonly app: App, element: HTMLElement,
+    private readonly store: PendingStore, private readonly reference: Reference,
+  ) {
+    super(element);
+  }
+
+  onload(): void {
+    this.containerEl.addClass("pending-embed");
+    this.register(this.store.subscribe(() => this.render()));
+    if (!this.store.snapshot) void this.store.refresh();
+    this.render();
+  }
+
+  private render(): void {
+    const { containerEl, store, reference } = this;
+    containerEl.empty();
+    const refresh = iconButton(containerEl, "refresh-cw", "Refresh Pending embed", () => { void store.refresh(); });
+    refresh.addClass("pending-embed-refresh");
+    refresh.disabled = store.loading || !store.connected;
+    const snapshot = store.snapshot;
+    if (!snapshot || store.error) status(containerEl, store);
+    if (!snapshot) return;
+    if (reference.type === "task") {
+      const task = snapshot.tasks.find((item) => item.id === reference.id);
+      if (task) {
+        renderTask(containerEl, task, snapshot, store, this.app, false);
+        return;
+      }
+    } else {
+      const list = snapshot.containers.find((item) => item.id === reference.id && item.container_type === "list");
+      if (list) {
+        renderList(containerEl, list, snapshot, store, this.app, false);
+        return;
+      }
+    }
+    containerEl.createEl("p", { text: "This item is unavailable to the connected Pending API key.", cls: "pending-status" });
+  }
+}
+
+type Choice = Reference & { label: string };
+
+export class EmbedPicker extends FuzzySuggestModal<Choice> {
+  private readonly choices: Choice[];
+
+  constructor(app: App, snapshot: Snapshot, private readonly insert: (reference: Reference) => void) {
+    super(app);
+    this.setPlaceholder("Find a Pending task or list");
+    const containers = new Map(snapshot.containers.map((item) => [item.id, item]));
+    const path = (id: string | null): string => {
+      const names: string[] = [];
+      const visited = new Set<string>();
+      while (id && !visited.has(id)) {
+        visited.add(id);
+        const item = containers.get(id);
+        if (!item) break;
+        names.unshift(item.name);
+        id = item.parent_id;
+      }
+      return names.join(" / ");
+    };
+    this.choices = [
+      ...snapshot.containers.filter((item) => item.container_type === "list")
+        .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${path(item.id)}` })),
+      ...snapshot.tasks.map((item): Choice => ({
+        type: "task", id: item.id,
+        label: ["Task", item.title, path(item.container_id)].filter(Boolean).join(" · "),
+      })),
+    ];
+  }
+
+  getItems(): Choice[] { return this.choices; }
+  getItemText(choice: Choice): string { return choice.label; }
+  onChooseItem(choice: Choice): void { this.insert(choice); }
+}

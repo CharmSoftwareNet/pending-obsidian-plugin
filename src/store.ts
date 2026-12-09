@@ -1,0 +1,100 @@
+import { describeError, PendingApi, PendingError, type Mutation, type Snapshot } from "./api";
+
+export class PendingStore {
+  snapshot: Snapshot | null = null;
+  error = "";
+  private api: PendingApi | null = null;
+  private connection = "";
+  private reading: Promise<void> | null = null;
+  private writing = false;
+  private readonly listeners = new Set<() => void>();
+
+  get connected(): boolean {
+    return this.api !== null;
+  }
+
+  get loading(): boolean {
+    return this.reading !== null;
+  }
+
+  configure(origin: string, token: string): void {
+    const connection = token ? `${origin}\n${token}` : "";
+    if (connection === this.connection) return;
+    this.connection = connection;
+    this.api = token ? new PendingApi(origin, token) : null;
+    this.snapshot = null;
+    this.error = "";
+    this.reading = null;
+    if (this.api && this.listeners.size) void this.refresh();
+    else this.notify();
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  async refresh(): Promise<void> {
+    const api = this.api;
+    if (!api || this.writing) return;
+    if (this.reading) return this.reading;
+    this.error = "";
+    this.reading = api.read().then((snapshot) => {
+      if (this.api === api) this.snapshot = snapshot;
+    }).catch((error: unknown) => {
+      if (this.api !== api) return;
+      if (error instanceof PendingError && [401, 403].includes(error.status)) {
+        this.snapshot = null;
+      }
+      this.error = describeError(error);
+    }).finally(() => {
+      if (this.api !== api) return;
+      this.reading = null;
+      this.notify();
+    });
+    this.notify();
+    return this.reading;
+  }
+
+  async mutate(mutation: Mutation): Promise<void> {
+    const api = this.api;
+    const snapshot = this.snapshot;
+    if (!api || !snapshot) throw new Error("Connect to Pending and refresh before editing.");
+    if (this.writing) throw new Error("Another edit is being saved. Try again in a moment.");
+    this.writing = true;
+    let refresh = false;
+    try {
+      await this.reading;
+      if (this.api !== api || !this.snapshot) throw new Error("The Pending connection changed. Reopen the item before editing.");
+      const result = await api.write(snapshot.capabilities.device_id, mutation);
+      if (this.api !== api) return;
+      if (result.changes?.length) {
+        const tasks = new Map(this.snapshot.tasks.map((task) => [task.id, task]));
+        const containers = new Map(this.snapshot.containers.map((container) => [container.id, container]));
+        for (const change of result.changes) {
+          if (change.kind === "tasks") {
+            if (change.deleted_at) tasks.delete(change.id);
+            else tasks.set(change.id, change);
+          } else if (change.kind === "containers") {
+            if (change.deleted_at) containers.delete(change.id);
+            else containers.set(change.id, change);
+          }
+        }
+        this.snapshot = { ...this.snapshot, tasks: [...tasks.values()], containers: [...containers.values()] };
+        this.notify();
+      } else {
+        refresh = true;
+      }
+    } catch (error) {
+      refresh = error instanceof PendingError && [401, 403, 409].includes(error.status);
+      throw error;
+    } finally {
+      this.writing = false;
+      if (refresh) void this.refresh();
+    }
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+}
