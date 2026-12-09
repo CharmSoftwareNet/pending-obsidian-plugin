@@ -6,7 +6,7 @@ const options = {
   bundle: true,
   external: ["obsidian"],
   format: "cjs",
-  target: "es2018",
+  target: "es2020",
   sourcemap: watch ? "inline" : false,
   outfile: "main.js",
 };

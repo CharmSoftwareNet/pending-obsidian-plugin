@@ -1,0 +1,937 @@
+:where(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal) {
+  --pending-paper: var(--background-primary);
+  --pending-surface: var(--background-primary);
+  --pending-raised: var(--background-secondary);
+  --pending-line: var(--background-modifier-border);
+  --pending-ink: var(--text-normal);
+  --pending-muted: var(--text-muted);
+  --pending-soft: var(--background-modifier-hover);
+  --pending-accent: var(--text-accent);
+  --pending-primary: var(--interactive-accent);
+  --pending-primary-hover: var(--interactive-accent-hover);
+  --pending-danger: var(--text-error);
+  --pending-list-icon: var(--color-cyan);
+  --pending-folder: var(--color-orange);
+  --pending-pink: var(--color-red);
+  --pending-control-height: 34px;
+  --pending-editor-inset: 14px;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+
+.workspace-leaf-content .view-content.pending-workspace {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--background-primary);
+  container: pending / inline-size;
+}
+
+.pending-tree,
+.pending-center,
+.pending-details {
+  min-width: 0;
+  min-height: 0;
+}
+
+.pending-tree {
+  flex: 0 0 clamp(196px, 21%, 270px);
+  padding: 0 8px 12px;
+  border-inline-end: 1px solid var(--divider-color);
+  background: var(--background-secondary);
+  overflow: auto;
+}
+
+.pending-workspace:not(.is-collapsed) .pending-show-lists,
+.pending-workspace.is-collapsed:not(.is-browsing) .pending-tree,
+.pending-workspace:not(.has-details) .pending-details {
+  display: none;
+}
+
+.pending-center,
+.pending-details {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.pending-center {
+  container: tasklist / inline-size;
+}
+
+.pending-details {
+  flex: 0 0 clamp(340px, 34%, 480px);
+  border-inline-start: 1px solid var(--divider-color);
+  background: var(--background-primary);
+  container: details / inline-size;
+}
+
+body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-workspace {
+  padding-bottom: var(--status-bar-height, 26px);
+}
+
+.pending-readonly {
+  padding: 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pending-pane-heading,
+.pending-list-header,
+.pending-list-actions,
+.pending-list-heading,
+.pending-search-bar,
+.pending-task-row,
+.pending-search,
+.pending-quick,
+.pending-metadata,
+.pending-metadata > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pending-pane-heading {
+  padding: 10px 14px;
+  min-height: 50px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+}
+
+.pending-tree .pending-pane-heading {
+  padding-inline: 8px 0;
+}
+
+.pending-details .pending-pane-heading {
+  border-bottom: 1px solid var(--divider-color);
+}
+
+.pending-pane-heading strong,
+.pending-list-heading {
+  flex: 1 1 auto;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.pending-pane-heading .pending-list-heading,
+.pending-embed .pending-list-heading {
+  font-size: var(--font-ui-medium);
+  line-height: 1.4;
+  font-weight: var(--font-semibold);
+  margin: 0;
+}
+
+.pending-leading-icon,
+.pending-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--icon-color);
+  --icon-size: var(--icon-s);
+}
+
+.pending-icon-button.is-favorite svg {
+  fill: currentColor;
+  color: var(--color-yellow);
+}
+
+.pending-section {
+  margin: 16px 8px 6px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+
+.pending-tree button.pending-tree-row,
+.pending-task-row button.pending-task-name {
+  all: unset;
+}
+
+.pending-tree :is(summary, button).pending-tree-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 30px;
+  padding: var(--nav-item-padding, 4px 8px);
+  gap: 7px;
+  border-radius: var(--nav-item-radius, 5px);
+  font-size: var(--nav-item-size);
+  line-height: var(--line-height-tight);
+  cursor: var(--cursor);
+  color: var(--nav-item-color);
+  overflow-wrap: anywhere;
+}
+
+.pending-tree .pending-tree-row::before {
+  content: "";
+  flex: 0 0 8px;
+}
+
+.pending-tree summary.pending-tree-row::before {
+  content: "▸";
+  color: var(--nav-collapse-icon-color, var(--text-faint));
+}
+
+.pending-tree details[open] > summary.pending-tree-row::before { content: "▾"; }
+.pending-tree .pending-tree-row:hover { background: var(--nav-item-background-hover); }
+
+.pending-tree .pending-tree-row[aria-current="true"] {
+  background: var(--nav-item-background-active, var(--background-modifier-hover));
+  color: var(--nav-item-color-active, var(--text-normal));
+  font-weight: var(--nav-item-weight-active, var(--font-medium));
+}
+
+.pending-tree .pending-tree-row[aria-current="true"] .pending-leading-icon {
+  color: var(--text-accent);
+}
+
+.pending-tree-children,
+.pending-subtasks {
+  margin-inline-start: 13px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--nav-indentation-guide-color, var(--background-modifier-border));
+}
+
+.pending-search-bar {
+  flex-wrap: wrap;
+  padding: 2px 14px 12px;
+  border-bottom: 1px solid var(--divider-color);
+}
+
+.pending-search,
+.pending-quick {
+  flex: 1 1 128px;
+  min-width: 0;
+  padding-inline: 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--input-radius);
+  background: var(--background-modifier-form-field);
+}
+
+.pending-search:focus-within,
+.pending-quick:focus-within {
+  border-color: var(--background-modifier-border-focus);
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.pending-workspace :is(.pending-search, .pending-quick) input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+.pending-center .pending-quick {
+  margin: 10px 14px;
+  flex: none;
+  min-height: 38px;
+}
+
+.pending-quick button.pending-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 40%;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+.pending-quick button.pending-destination:hover { background: var(--background-modifier-hover); }
+.pending-destination > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pending-list-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger:hover,
+:is(.pending-workspace, .pending-embed) button.pending-filter-trigger[aria-expanded="true"] {
+  background: var(--background-modifier-hover);
+}
+
+.pending-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 5px 9px 12px;
+}
+
+.pending-task-row {
+  padding: 6px 8px;
+  min-height: 40px;
+  gap: 10px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-tight);
+}
+
+.pending-task-row:hover { background: var(--background-modifier-hover); }
+.pending-task-row.is-selected { background: var(--background-modifier-active-hover, var(--background-modifier-hover)); }
+.pending-task-row.is-selected .pending-task-name { color: var(--text-accent); }
+
+.pending-task-row input[type="checkbox"] {
+  --checkbox-radius: 50%;
+  --checkbox-size: 17px;
+  flex: none;
+  margin: 0;
+}
+
+.pending-row-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.pending-row-body > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-task-row .pending-row-body .pending-task-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  cursor: var(--cursor);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.pending-task-row .pending-task-name.is-done > span:first-child {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pending-metadata {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.pending-metadata > span { gap: 4px; }
+.pending-metadata .pending-leading-icon { --icon-size: 13px; color: currentColor; }
+.pending-metadata :is(.is-overdue, .priority-3) { color: var(--text-error); }
+.pending-metadata .priority-2 { color: var(--color-orange); }
+.pending-metadata:empty { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .pending-task-row:not(:hover, :focus-within, .is-selected) .pending-row-actions { opacity: 0; }
+}
+
+.pending-tree .pending-tree-row:focus-visible,
+.pending-task-row button.pending-task-name:focus-visible,
+.pending-icon-button:focus-visible,
+.pending-filter-trigger:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.pending-status {
+  color: var(--text-muted);
+  padding: 6px 14px;
+  font-size: var(--font-ui-small);
+}
+
+.pending-embed {
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  min-width: 0;
+  container: tasklist / inline-size;
+}
+
+.pending-embed-refresh { float: inline-end; }
+.pending-embed::after { display: block; clear: both; content: ""; }
+.pending-form-error:empty { display: none; }
+.pending-form-error { color: var(--text-error); }
+
+@container pending (width < 1040px) {
+  .pending-workspace.has-details:not(.is-browsing) .pending-show-lists { display: inline-flex; }
+  .pending-workspace.has-details:not(.is-browsing) .pending-tree { display: none; }
+  .pending-workspace.has-details.is-browsing .pending-details { display: none; }
+}
+
+@container pending (width < 700px) {
+  .pending-workspace:not(.is-browsing) .pending-show-lists { display: inline-flex; }
+  .pending-workspace:not(.is-browsing) .pending-tree,
+  .pending-workspace.is-browsing .pending-center,
+  .pending-workspace.has-details .pending-center { display: none; }
+  .pending-workspace .pending-tree, .pending-workspace .pending-details { flex: 1 1 100%; border: none; }
+}
+
+@container tasklist (width < 440px) {
+  .pending-pane-heading { padding-inline: 8px; gap: 3px; }
+  .pending-list-heading > .pending-leading-icon, .pending-dock { display: none; }
+  .pending-search-bar { padding-inline: 8px; }
+  .pending-results { padding-inline: 4px; }
+  .pending-task-row { gap: 6px; padding-inline: 5px; }
+  .pending-task-row .pending-metadata { column-gap: 8px; }
+  .pending-center .pending-quick { margin-inline: 8px; padding-inline: 5px; gap: 3px; }
+  .pending-quick .pending-destination .pending-leading-icon { display: none; }
+}
+
+@container tasklist (width < 330px) {
+  .pending-search { flex-basis: 100%; }
+  .pending-pane-heading { flex-wrap: wrap; }
+  .pending-pane-heading .pending-list-heading { min-width: 7ch; }
+}
+
+.modal:is(.pending-task-editor-modal, .pending-task-trash-modal) {
+  background: var(--pending-paper);
+  border: 1px solid var(--pending-line);
+  color: var(--pending-ink);
+}
+
+.modal.pending-task-editor-modal {
+  --pending-editor-inset: clamp(12px, 3vw, 22px);
+  --pending-control-height: 36px;
+  width: min(688px, calc(100% - 16px));
+  max-width: none;
+  max-height: min(88dvh, 860px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color-scheme: light;
+}
+
+.theme-dark .pending-task-editor-modal {
+  color-scheme: dark;
+}
+
+.pending-task-editor-modal .modal-header {
+  flex: none;
+  margin: 0;
+  padding: 14px calc(var(--pending-editor-inset) + 30px) 14px var(--pending-editor-inset);
+  border-block-end: 1px solid var(--pending-line);
+  text-align: start;
+}
+
+.pending-task-editor-modal .modal-title {
+  margin: 0;
+  color: var(--pending-ink);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 28px;
+}
+
+.modal.pending-task-editor-modal .modal-close-button {
+  inset-block-start: 14px;
+  inset-inline-end: var(--pending-editor-inset);
+  color: var(--pending-muted);
+}
+
+.pending-task-editor-modal .modal-content,
+.pending-task-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+.pending-editor-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--pending-line) transparent;
+}
+
+.pending-editor-fields {
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 14px var(--pending-editor-inset) 18px;
+  border: 0;
+}
+
+.pending-editor-fields > section + section,
+.pending-editor-appearance {
+  margin-block-start: 14px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--pending-line);
+}
+
+.pending-task-editor .setting-item-heading {
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+}
+
+.pending-task-editor .setting-item-heading .setting-item-name,
+.pending-editor-appearance summary {
+  color: var(--pending-ink);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.pending-editor-appearance summary {
+  cursor: pointer;
+  padding-block-end: 6px;
+}
+
+.pending-task-editor-modal .pending-task-editor .setting-item.pending-editor-field:not([hidden]) {
+  margin: 0;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+}
+
+.pending-task-editor .pending-editor-field:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(8.25rem, 1fr) minmax(0, 2fr);
+  grid-template-areas: "label control" "details details";
+  gap: 0 12px;
+  align-items: start;
+}
+
+.pending-editor-field .setting-item-info {
+  display: contents;
+}
+
+.pending-task-editor .pending-editor-field[hidden] {
+  display: none;
+}
+
+.pending-editor-field .setting-item-name {
+  grid-area: label;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--pending-control-height);
+  color: var(--pending-ink);
+  font-size: var(--font-ui-small);
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pending-editor-field .setting-item-description {
+  grid-area: details;
+  margin: 4px 0 0;
+  padding-top: 0;
+  color: var(--pending-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.pending-editor-field .setting-item-description:empty {
+  display: none;
+}
+
+.pending-editor-field .setting-item-control {
+  grid-area: control;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  min-block-size: var(--pending-control-height);
+}
+
+.pending-task-editor .pending-editor-field.pending-editor-stacked,
+.pending-task-editor .pending-editor-tag-field:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "label" "control" "details";
+}
+
+.pending-editor-stacked .setting-item-name {
+  min-block-size: 26px;
+  align-items: flex-start;
+}
+
+.pending-editor-tag-field .setting-item-name {
+  display: none;
+}
+
+.pending-editor-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.pending-editor-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.pending-editor-control {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border: 1px solid var(--pending-line);
+  border-radius: 9px;
+  background: var(--pending-surface);
+  color: var(--pending-ink);
+}
+
+.pending-editor-control > .pending-editor-icon {
+  position: absolute;
+  inset-block-start: calc((var(--pending-control-height) - 18px) / 2);
+  inset-inline-start: 10px;
+  color: var(--pending-muted);
+  pointer-events: none;
+}
+
+.pending-task-editor .pending-editor-control > :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: calc(var(--pending-control-height) - 2px);
+  height: auto;
+  padding: 7px 10px 7px 34px;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
+.pending-task-editor .pending-editor-control > textarea {
+  min-block-size: 84px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.pending-task-editor .pending-editor-control > :is(input, select, textarea):focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.pending-editor-control:focus-within {
+  border-color: var(--pending-accent);
+  outline: 1px solid var(--pending-accent);
+}
+
+.pending-editor-control:focus-within > .pending-editor-icon {
+  color: var(--pending-accent);
+}
+
+.pending-editor-control:has(> :disabled) {
+  background: var(--pending-raised);
+  color: var(--pending-muted);
+}
+
+.pending-task-editor .pending-editor-control > select {
+  appearance: auto;
+  text-overflow: ellipsis;
+}
+
+/* Let the host draw the native date and time picker affordances. */
+.pending-editor-control:has(> input:is([type="date"], [type="time"])) > .pending-editor-icon {
+  display: none;
+}
+
+.pending-task-editor .pending-editor-control > input:is([type="date"], [type="time"]) {
+  padding-inline: 10px;
+}
+
+.pending-editor-control option {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .pending-task-editor .pending-editor-control > select,
+  .pending-editor-control > select::picker(select) {
+    appearance: base-select;
+  }
+
+  .pending-editor-control > select::picker(select) {
+    max-inline-size: min(480px, calc(100vw - 24px));
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--pending-line);
+    border-radius: 9px;
+    background: var(--pending-surface);
+    color: var(--pending-ink);
+  }
+
+  .pending-editor-control > select::picker-icon {
+    color: var(--pending-muted);
+  }
+
+  .pending-editor-control > select > button {
+    display: contents;
+  }
+
+  .pending-editor-control selectedcontent {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pending-editor-control selectedcontent .pending-editor-icon {
+    display: none;
+  }
+
+  .pending-editor-control option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: var(--pending-control-height);
+    padding: 5px 8px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .pending-editor-control option:is(:hover, :focus-visible, :checked) {
+    background: var(--pending-soft);
+    color: var(--pending-accent);
+  }
+
+  .pending-editor-control option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
+
+  .pending-editor-control select[data-icon="zap"] option[value="1"] .pending-editor-icon { color: var(--pending-list-icon); }
+  .pending-editor-control select[data-icon="zap"] option[value="2"] .pending-editor-icon { color: var(--pending-folder); }
+  .pending-editor-control select[data-icon="zap"] option[value="3"] .pending-editor-icon { color: var(--pending-pink); }
+}
+
+.pending-editor-actions,
+.pending-editor-tools,
+.pending-editor-commit,
+.pending-editor-tag-input,
+.pending-editor-tag-list,
+.pending-editor-weekday {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pending-editor-actions {
+  position: relative;
+  flex-shrink: 0;
+  justify-content: space-between;
+  padding: 10px var(--pending-editor-inset);
+  border-block-start: 1px solid var(--pending-line);
+  background: var(--pending-paper);
+}
+
+.pending-editor-tools:empty,
+.pending-editor-tag-list:empty {
+  display: none;
+}
+
+.pending-editor-commit {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.pending-task-trash-modal .pending-editor-commit {
+  margin-block-start: 12px;
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-editor-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: auto;
+  max-inline-size: 100%;
+  min-height: var(--pending-control-height, 36px);
+  padding: 5px 10px;
+  border: 1px solid var(--pending-line);
+  border-radius: 8px;
+  background: var(--pending-surface);
+  box-shadow: none;
+  color: var(--pending-ink);
+  font-size: var(--font-ui-small);
+  line-height: 1.3;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-editor-action:hover:not(:disabled) {
+  border-color: var(--pending-accent);
+  background: var(--pending-soft);
+  color: var(--pending-accent);
+}
+
+.pending-editor-action:focus-visible,
+.pending-editor-appearance summary:focus-visible {
+  outline: 2px solid var(--pending-accent);
+  outline-offset: 2px;
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-editor-action.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--pending-muted);
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-editor-action.is-danger {
+  color: var(--pending-danger);
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-editor-action.is-danger:hover:not(:disabled) {
+  border-color: var(--pending-danger);
+  background: color-mix(in srgb, var(--pending-danger) 10%, var(--pending-surface));
+}
+
+.pending-task-editor-modal .pending-editor-action.is-primary {
+  border-color: var(--pending-primary);
+  background: var(--pending-primary);
+  box-shadow: var(--input-shadow);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.pending-task-editor-modal .pending-editor-action.is-primary:hover:not(:disabled) {
+  border-color: var(--pending-primary-hover);
+  background: var(--pending-primary-hover);
+  color: var(--text-on-accent);
+}
+
+.pending-editor-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pending-editor-tags {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.pending-editor-tag-input .pending-editor-control {
+  flex: 1 1 10ch;
+}
+
+.pending-task-editor-modal .pending-editor-tag-list .pending-editor-action {
+  min-height: 28px;
+  border-radius: 999px;
+  background: var(--pending-raised);
+}
+
+.pending-editor-note {
+  color: var(--pending-muted);
+  font-size: var(--font-ui-small);
+}
+
+:is(.pending-task-editor-modal, .pending-task-trash-modal) .pending-form-error {
+  color: var(--pending-danger);
+  overflow-wrap: anywhere;
+}
+
+.pending-task-editor > .pending-form-error:not(:empty) {
+  max-block-size: 18dvh;
+  padding: 8px var(--pending-editor-inset);
+  border-block-start: 1px solid var(--pending-line);
+  overflow-y: auto;
+}
+
+@media (max-width: 480px) {
+  .modal.pending-task-editor-modal {
+    --pending-control-height: 40px;
+    max-height: 92dvh;
+  }
+
+  .pending-task-editor .pending-editor-field:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "label" "control" "details";
+  }
+
+  .pending-editor-field .setting-item-name {
+    min-block-size: 26px;
+  }
+
+  .pending-editor-actions {
+    padding-block: 8px;
+  }
+
+  .pending-editor-tools .pending-editor-action {
+    padding-inline: 6px;
+  }
+}
+
+.is-phone .modal.pending-task-editor-modal {
+  width: 100%;
+  max-height: min(92dvh, calc(100dvh - var(--safe-area-inset-top, 0px)));
+  padding-inline: var(--safe-area-inset-left, 0px) var(--safe-area-inset-right, 0px);
+}
+
+.is-phone .pending-task-editor-modal .modal-title {
+  max-width: none;
+  text-align: start;
+}
+
+.is-phone .pending-task-editor-modal .modal-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+.is-phone .modal.pending-task-editor-modal .pending-editor-field .setting-item-control {
+  margin-top: 0;
+}
+
+.is-phone .pending-editor-tag-input button.pending-editor-action {
+  width: auto;
+}
+
+.is-phone .pending-editor-actions {
+  padding-block-end: max(8px, var(--safe-area-inset-bottom, 0px));
+}
+
+@container details (width < 520px) {
+  .pending-editor-actions { padding: 8px 12px; gap: 6px; }
+  .pending-editor-tools { width: 100%; justify-content: space-between; }
+  .pending-editor-commit { width: 100%; }
+  .pending-editor-commit .pending-editor-action { flex: 1; justify-content: center; }
+}
+
+@container details (width < 400px) {
+  .pending-task-editor .pending-editor-field:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "label" "control" "details";
+    row-gap: 4px;
+  }
+  .pending-editor-field .setting-item-name { min-block-size: 0; }
+  .pending-editor-tools .pending-editor-action.is-quiet { padding-inline: 3px; font-size: var(--font-ui-smaller); }
+}

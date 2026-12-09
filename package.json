@@ -1,10 +1,11 @@
 {
   "name": "pending-obsidian",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
+    "test": "node --test",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && node esbuild.config.mjs"
   },
