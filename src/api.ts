@@ -18,6 +18,8 @@ export interface Container extends RecordBase {
   name: string;
   container_type: "folder" | "list";
   is_scratch: boolean;
+  icon?: string;
+  color?: string;
   workflow_id?: string | null;
 }
 
@@ -30,7 +32,7 @@ export interface Schedule {
 
 export interface TaskLabel { id: string; name: string }
 export type IconMode = "automatic" | "manual" | "none";
-export interface TaskIcon { id: string; label: string }
+export interface TaskIcon { id: string; label: string; asset?: string }
 export interface TaskReminder {
   anchor: "scheduled";
   minutes_before: number;
@@ -67,7 +69,16 @@ export interface Stage {
   category: "open" | "pending" | "done";
 }
 
+export interface TaskComment {
+  task_id: string | null;
+  author_display: string;
+  body: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
 export interface Task extends RecordBase {
+  attachments?: { filename: string; size: number }[];
   kind: "tasks";
   container_id: string | null;
   title: string;
@@ -108,7 +119,7 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Fields = Record<string, Json>;
 export interface Mutation {
   type: "task.create" | "task.update" | "task.complete" | "task.reopen" | "task.stage"
-    | "task.move" | "task.schedule" | "task.delete" | "container.update";
+    | "task.move" | "task.schedule" | "task.delete" | "container.update" | "container.create";
   entity_id?: string;
   space_id: string;
   base_version: number | null;
@@ -170,6 +181,12 @@ export class PendingApi {
     return { capabilities, containers, tasks };
   }
 
+  async comments(taskId: string): Promise<TaskComment[]> {
+    // The REST collection is scoped to the key, with no task filter. Retain only this task's rows.
+    const rows = await this.pages<TaskComment>("comments", (row) => row.task_id === taskId && !row.deleted_at);
+    return rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+
   async taskIcons(): Promise<TaskIcon[]> {
     const response = await requestUrl({ url: `${this.origin}/static/pending/icon-catalog.json`, throw: false });
     if (response.status !== 200 || !Array.isArray(response.json)) return [];
@@ -218,14 +235,14 @@ export class PendingApi {
     throw new Error("The save could not be confirmed. Retry the same edit to check it without creating a duplicate.");
   }
 
-  private async pages<T>(resource: string): Promise<T[]> {
+  private async pages<T>(resource: string, accept?: (row: T) => boolean): Promise<T[]> {
     const records: T[] = [];
     let cursor: string | null = null;
     do {
       const page: { records: T[]; next_cursor: string | null } = await this.request(
         cursor ? `${resource}?cursor=${encodeURIComponent(cursor)}` : resource,
       );
-      records.push(...page.records);
+      records.push(...(accept ? page.records.filter(accept) : page.records));
       cursor = page.next_cursor;
     } while (cursor);
     return records;

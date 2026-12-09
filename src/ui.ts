@@ -1,3 +1,6 @@
+import { artwork } from "./artwork";
+import { draggable } from "./drag";
+import { creation } from "./list-actions";
 import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, taskCompletion, type Container, type Snapshot, type Task } from "./api";
 import { ordered } from "./navigation";
@@ -29,34 +32,46 @@ export function copyReference(reference: Reference): void {
   );
 }
 
-export class RenameListDialog extends Modal {
-  constructor(app: App, private readonly store: PendingStore, private readonly list: Container) {
+export class ContainerDialog extends Modal {
+  constructor(app: App, private readonly store: PendingStore, private readonly list: Container,
+    private readonly create?: { kind: Container["container_type"]; done: (id: string) => void }) {
     super(app);
   }
 
   onOpen(): void {
-    this.setTitle("Rename list");
+    const kind = this.create?.kind ?? "list";
+    const label = kind === "folder" ? "Folder name" : "List name";
+    this.setTitle(this.create ? "New " + kind + " in " + this.list.name : "Rename list");
+    const id = crypto.randomUUID();
     const form = this.contentEl.createEl("form");
-    const field = new Setting(form).setName("List name");
-    const name = field.controlEl.createEl("input", { attr: { type: "text", maxlength: "200", "aria-label": "List name" } });
-    name.value = this.list.name;
+    const field = new Setting(form).setName(label);
+    const name = field.controlEl.createEl("input", { attr: { type: "text", maxlength: "200", "aria-label": label } });
+    name.value = this.create ? "" : this.list.name;
+    setIcon(field.nameEl.createSpan({ prepend: true, cls: "pending-leading-icon" }), kind);
     const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
     const footer = form.createDiv({ cls: "modal-button-container" });
     const cancel = footer.createEl("button", { text: "Cancel", attr: { type: "button" } });
     cancel.addEventListener("click", () => this.close());
-    const save = footer.createEl("button", { text: "Save", cls: "mod-cta", attr: { type: "submit" } });
+    const save = footer.createEl("button", { text: this.create ? "Create " + kind : "Save", cls: "mod-cta", attr: { type: "submit" } });
+    setIcon(cancel.createSpan({ prepend: true, cls: "pending-leading-icon" }), "x");
+    setIcon(save.createSpan({ prepend: true, cls: "pending-leading-icon" }), this.create ? "plus" : "check");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (save.disabled) return;
       const value = name.value.trim();
       if (!value) {
-        error.setText("Enter a list name.");
+        error.setText("Enter a " + kind + " name.");
         name.focus();
         return;
       }
       save.disabled = true;
       try {
-        if (value !== this.list.name) {
+        if (this.create) {
+          const snapshot = this.store.snapshot;
+          if (!snapshot) throw new Error("Reconnect to Pending and try again.");
+          await this.store.mutate(creation(snapshot, this.list, kind, value, id));
+          this.create.done(id);
+        } else if (value !== this.list.name) {
           await this.store.mutate({
             type: "container.update", entity_id: this.list.id, space_id: this.list.space_id,
             base_version: this.list.version, expected_fields: { name: this.list.name }, patch: { name: value },
@@ -150,6 +165,8 @@ export function renderTask(
       new Notice(describeError(error));
     }
   });
+  if (writable && options.select) draggable(row, task, store);
+  if (task.icon && task.icon_mode !== "none") artwork(row, store, task.icon, task.icon_color);
   const body = row.createDiv({ cls: "pending-row-body" });
   const open = () => {
     if (options.select) options.select(task);
@@ -246,8 +263,7 @@ export function renderList(
   const { filter, onFilterChange } = options;
   const header = parent.createDiv({ cls: "pending-list-header" });
   const heading = header.createEl("h4", { cls: "pending-list-heading" });
-  const icon = heading.createSpan({ cls: "pending-leading-icon" });
-  setIcon(icon, "list");
+  artwork(heading, store, list.icon || "list", list.color);
   heading.createSpan({ text: list.name });
   const actions = header.createDiv({ cls: "pending-list-actions" });
   renderTaskFilter(actions, filter, onFilterChange);

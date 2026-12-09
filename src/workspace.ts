@@ -1,3 +1,7 @@
+import { artwork } from "./artwork";
+import { dropTarget } from "./drag";
+import { moveToList } from "./list-actions";
+import { layouts, renderCards, type Layout } from "./list-views";
 import { App, FuzzySuggestModal, ItemView, Menu, Modal, Notice, WorkspaceLeaf, setIcon } from "obsidian";
 import { canWrite, describeError, type Container, type Snapshot, type Task } from "./api";
 import { pendingIcon } from "./brand";
@@ -7,7 +11,7 @@ import { TaskForm, type TaskEditorTarget } from "./task-editor";
 import { taskEditPlan } from "./task-edit";
 import { localDay, readTaskFilter, smartViews, sortChoices, tasksForView,
   type SmartView, type TaskFilter, type TaskSort } from "./task-filters";
-import { copyReference, iconButton, RenameListDialog, renderTaskFilter, renderTaskTree, showMenu, status } from "./ui";
+import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status } from "./ui";
 
 export const pendingViewType = "pending-workspace";
 export async function openPendingSidebar(app: App): Promise<void> {
@@ -76,6 +80,15 @@ function listPaths(containers: Container[]): Map<string, string> {
 
 export class PendingView extends ItemView {
   private selected = "all";
+  private month = localDay();
+
+  private checkEdit(task: Task): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(pendingViewType)) {
+      const view = leaf.view;
+      if (view instanceof PendingView && view.selectedTask?.id === task.id && (view.editor?.dirty || view.editor?.saving))
+        throw new Error("Save or cancel this task’s edits before moving it.");
+    }
+  }
   private taskFilter: TaskFilter = "incomplete";
   private sort: TaskSort = "manual";
   private search = "";
@@ -142,9 +155,9 @@ export class PendingView extends ItemView {
     this.editor = undefined;
     this.selectedTask = undefined;
     this.contentEl.removeClass("has-details");
-    const row = this.center.querySelector<HTMLElement>(".pending-task-row.is-selected");
-    row?.removeClass("is-selected");
-    if (id && row) row.querySelector<HTMLButtonElement>(".pending-task-name")?.focus({ preventScroll: true });
+    const rows = Array.from(this.center.querySelectorAll<HTMLElement>(".pending-task-row.is-selected"));
+    rows.forEach((row) => row.removeClass("is-selected"));
+    if (id) rows.find((row) => row.offsetWidth)?.querySelector<HTMLButtonElement>(".pending-task-name")?.focus({ preventScroll: true });
   }
 
   private showDetails(target: TaskEditorTarget): void {
@@ -189,6 +202,7 @@ export class PendingView extends ItemView {
       this.closeDetails();
       this.contentEl.removeClass("is-browsing");
       this.selected = id;
+      this.month = localDay();
       this.search = "";
       this.sort = ["today", "upcoming", "overdue"].includes(id) ? "scheduled" : "manual";
       this.app.saveLocalStorage("pending-tasks:view", id);
@@ -244,7 +258,8 @@ export class PendingView extends ItemView {
       this.contentEl.toggleClass(cls, !this.contentEl.hasClass(cls));
     }).addClass("pending-show-lists");
     const heading = header.createEl("h2", { cls: "pending-list-heading" });
-    leadingIcon(heading, smart?.icon ?? "list");
+    if (list) artwork(heading, store, list.icon || "list", list.color);
+    else leadingIcon(heading, smart.icon);
     heading.createSpan({ text: list?.name ?? smart.label });
     if (list) {
       const favorite = this.favorites.has(list.id);
@@ -286,7 +301,7 @@ export class PendingView extends ItemView {
         const menu = new Menu();
         if (canWrite(snapshot, list) && !list.is_scratch && !workspaceRoots.has(list.id)) {
           menu.addItem((item) => item.setTitle("Rename list").setIcon("pencil")
-            .onClick(() => new RenameListDialog(this.app, store, list).open()));
+            .onClick(() => new ContainerDialog(this.app, store, list).open()));
         }
         menu.addItem((item) => item.setTitle("Copy list embed").setIcon("link")
           .onClick(() => copyReference({ type: "list", id: list.id })));
@@ -305,6 +320,22 @@ export class PendingView extends ItemView {
       this.render(true);
       center.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
     });
+    const layoutKey = "pending-tasks:layout:" + this.selected;
+    const saved = list ? this.app.loadLocalStorage(layoutKey) : null;
+    const layout: Layout = saved === "calendar" || saved === "kanban" || saved === "grid" ? saved : "list";
+    if (list) {
+      const view = iconButton(bar, layouts[layout][1], "Change view · " + layouts[layout][0], () => {
+        const menu = new Menu();
+        for (const key of Object.keys(layouts) as Layout[]) {
+          menu.addItem((item) => item.setTitle(layouts[key][0]).setIcon(layouts[key][1]).setChecked(key === layout)
+            .onClick(() => {
+              this.app.saveLocalStorage(layoutKey, key);
+              this.render(true);
+            }));
+        }
+        showMenu(view, menu);
+      });
+    }
     const sort = iconButton(bar, "arrow-down-wide-narrow", "Sort by " + sortChoices[this.sort], () => {
       const menu = new Menu();
       for (const key of Object.keys(sortChoices) as TaskSort[]) {
@@ -321,8 +352,12 @@ export class PendingView extends ItemView {
       results.empty();
       const matches = tasksForView(tasks, this.selected, snapshot.capabilities.sponsor_actor_id,
         localDay(), this.search, this.sort, paths);
-      renderTaskTree(results, matches, filter, snapshot, store, this.app,
-        { select: (task) => this.showDetails({ task }), selectedId: this.selectedTask?.id }, list ? undefined : paths);
+      const options = { select: (task: Task) => this.showDetails({ task }), selectedId: this.selectedTask?.id };
+      if (list && layout !== "list") {
+        renderCards(results, layout, list, matches, filter, snapshot, store, this.app, options,
+          this.month, (date) => { this.month = date; renderResults(); },
+          (date) => this.showDetails({ list, date }), (task) => this.checkEdit(task));
+      } else renderTaskTree(results, matches, filter, snapshot, store, this.app, options, list ? undefined : paths);
     };
     search.oninput = () => { this.search = search.value; renderResults(); };
     renderResults();
@@ -404,9 +439,53 @@ export class PendingView extends ItemView {
       this.contentEl.removeClass("is-browsing");
       this.contentEl.addClass("is-collapsed");
     });
+    const { workspaceRoots } = workspaceNavigation(snapshot);
+    const newChild = (parent: Container, kind: Container["container_type"]) => {
+      new ContainerDialog(this.app, this.store, parent, { kind, done: (id) => {
+        this.folderState.set(parent.id, true);
+        if (kind === "list") this.navigate(id);
+        else {
+          this.render();
+          this.nav.querySelector<HTMLElement>('[data-folder="' + id + '"]')?.scrollIntoView({ block: "nearest" });
+        }
+      } }).open();
+    };
+    const createMenu = (parent: Container) => {
+      const menu = new Menu();
+      menu.addItem((entry) => entry.setTitle("New list").setIcon("list-plus").onClick(() => newChild(parent, "list")));
+      menu.addItem((entry) => entry.setTitle(workspaceRoots.has(parent.id) ? "New folder" : "New subfolder")
+        .setIcon("folder-plus").onClick(() => newChild(parent, "folder")));
+      return menu;
+    };
+    const byId = new Map(lists.map((item) => [item.id, item]));
     const row = (parent: HTMLElement, id: string, icon: string, name: string) => {
       const button = parent.createEl("button", { cls: "pending-tree-row", attr: { type: "button", "aria-current": String(id === this.selected) } });
-      leadingIcon(button, icon);
+      const list = byId.get(id);
+      if (list && icon !== "star") artwork(button, this.store, list.icon || icon, list.color);
+      else leadingIcon(button, icon);
+      if (list && !workspaceRoots.has(id)) {
+        const writable = canWrite(snapshot, list);
+        button.oncontextmenu = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const menu = new Menu();
+          if (writable) {
+            menu.addItem((item) => item.setTitle("New task").setIcon("list-plus")
+              .onClick(() => this.showDetails({ list })));
+            if (!list.is_scratch) menu.addItem((item) => item.setTitle("Rename list").setIcon("pencil")
+              .onClick(() => new ContainerDialog(this.app, this.store, list).open()));
+          }
+          menu.addItem((item) => item.setTitle("Copy list embed").setIcon("link")
+            .onClick(() => copyReference({ type: "list", id })));
+          menu.showAtMouseEvent(event);
+        };
+        if (writable) dropTarget(button, this.store, async (task) => {
+          if (task.container_id === id) return;
+          this.checkEdit(task);
+          await this.store.mutate(moveToList(snapshot, task, list));
+          new Notice("Moved to " + list.name + ".");
+        });
+      }
       button.createSpan({ text: name });
       button.onclick = () => this.navigate(id);
     };
@@ -419,7 +498,12 @@ export class PendingView extends ItemView {
       nav.createDiv({ cls: "pending-section", text: "Favorites" });
       for (const list of favorites) row(nav, list.id, "star", list.name);
     }
-    nav.createDiv({ cls: "pending-section", text: "Lists" });
+    const section = nav.createDiv({ cls: "pending-section pending-list-section" });
+    section.createSpan({ text: "Lists" });
+    const root = snapshot.containers.find((item) => workspaceRoots.has(item.id) && canWrite(snapshot, item));
+    if (root) {
+      const add = iconButton(section, "plus", "New folder or list at root", () => showMenu(add, createMenu(root)));
+    }
     const children = new Map<string | null, Container[]>();
     const ids = new Set(containers.map((item) => item.id));
     const ancestors = new Set<string>();
@@ -443,7 +527,15 @@ export class PendingView extends ItemView {
         const folder = host.createEl("details");
         folder.open = this.folderState.get(item.id) ?? ancestors.has(item.id);
         const summary = folder.createEl("summary", { cls: "pending-tree-row" });
-        leadingIcon(summary, "folder");
+        summary.dataset.folder = item.id;
+        artwork(summary, this.store, item.icon || "folder", item.color);
+        if (canWrite(snapshot, item)) {
+          summary.oncontextmenu = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            createMenu(item).showAtMouseEvent(event);
+          };
+        }
         summary.createSpan({ text: item.name });
         folder.ontoggle = () => { if (folder.isConnected) this.folderState.set(item.id, folder.open); };
         append(folder.createDiv({ cls: "pending-tree-children" }), item.id);
