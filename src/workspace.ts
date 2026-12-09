@@ -1,7 +1,9 @@
 import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type { Container } from "./api";
+import { pendingIcon } from "./brand";
+import { workspaceNavigation } from "./navigation";
 import type { PendingStore } from "./store";
-import { iconButton, ordered, renderList, status } from "./ui";
+import { iconButton, renderList, status } from "./ui";
 
 export const pendingViewType = "pending-workspace";
 
@@ -15,7 +17,7 @@ export class PendingView extends ItemView {
 
   getViewType(): string { return pendingViewType; }
   getDisplayText(): string { return "Pending"; }
-  getIcon(): string { return "list-checks"; }
+  getIcon(): string { return pendingIcon; }
 
   async onOpen(): Promise<void> {
     this.contentEl.addClass("pending-workspace");
@@ -31,19 +33,21 @@ export class PendingView extends ItemView {
     const toolbar = contentEl.createDiv({ cls: "pending-toolbar" });
     const heading = toolbar.createEl("h1", { text: "Pending" });
     const icon = heading.createSpan({ prepend: true, cls: "pending-leading-icon" });
-    setIcon(icon, "list-checks");
+    setIcon(icon, pendingIcon);
     const refresh = iconButton(toolbar, "refresh-cw", "Refresh Pending", () => { void store.refresh(); });
     refresh.disabled = store.loading || !store.connected;
     const snapshot = store.snapshot;
     if (!snapshot || store.error) status(contentEl, store);
     if (!snapshot) return;
-    const containers = ordered(snapshot.containers);
+    const { containers, workspaceRoots, listsWithTasks } = workspaceNavigation(snapshot);
     const lists = containers.filter((item) => item.container_type === "list");
     if (!lists.length) {
       contentEl.createEl("p", { text: "No lists are available to this API key.", cls: "pending-status" });
       return;
     }
-    const list = lists.find((item) => item.id === selected) ?? lists[0];
+    const list = lists.find((item) => item.id === selected)
+      ?? lists.find((item) => listsWithTasks.has(item.id) && !workspaceRoots.has(item.id))
+      ?? lists[0];
     this.selectedList = list.id;
     const columns = contentEl.createDiv({ cls: "pending-columns" });
     const navigation = columns.createEl("nav", { cls: "pending-tree", attr: { "aria-label": "Pending folders and lists" } });
@@ -85,6 +89,7 @@ export class PendingView extends ItemView {
       }
     };
     branch(navigation, null);
-    renderList(columns.createEl("section", { cls: "pending-list" }), list, snapshot, store, this.app, true);
+    renderList(columns.createEl("section", { cls: "pending-list" }),
+      list, snapshot, store, this.app, true, workspaceRoots.has(list.id));
   }
 }

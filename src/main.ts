@@ -1,5 +1,6 @@
-import { Notice, Plugin } from "obsidian";
+import { Notice, Plugin, addIcon } from "obsidian";
 import { describeError, verifyOrigin } from "./api";
+import { pendingIcon, pendingIconSvg } from "./brand";
 import { EmbedPicker, PendingEmbed } from "./embed";
 import { markdownReference, parseReference } from "./references";
 import { defaultSettings, PendingSettings, type ConnectionSettings } from "./settings";
@@ -21,10 +22,11 @@ export default class PendingPlugin extends Plugin {
     } catch {
       this.settings = defaultSettings;
     }
+    addIcon(pendingIcon, pendingIconSvg);
     this.registerView(pendingViewType, (leaf) => new PendingView(leaf, this.store));
     this.addSettingTab(new PendingSettings(this.app, this));
     const open = () => { void this.openWorkspace().catch((error: unknown) => new Notice(describeError(error))); };
-    this.addRibbonIcon("list-checks", "Open Pending", open);
+    this.addRibbonIcon(pendingIcon, "Open Pending", open);
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
     this.addCommand({
       id: "insert-embed",

@@ -1,5 +1,6 @@
 import { App, FuzzySuggestModal, MarkdownRenderChild } from "obsidian";
 import type { Snapshot } from "./api";
+import { workspaceNavigation } from "./navigation";
 import { type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { iconButton, renderList, renderTask, status } from "./ui";
@@ -53,7 +54,8 @@ export class EmbedPicker extends FuzzySuggestModal<Choice> {
   constructor(app: App, snapshot: Snapshot, private readonly insert: (reference: Reference) => void) {
     super(app);
     this.setPlaceholder("Find a Pending task or list");
-    const containers = new Map(snapshot.containers.map((item) => [item.id, item]));
+    const { containers: navigable } = workspaceNavigation(snapshot);
+    const containers = new Map(navigable.map((item) => [item.id, item]));
     const path = (id: string | null): string => {
       const names: string[] = [];
       const visited = new Set<string>();
@@ -67,7 +69,7 @@ export class EmbedPicker extends FuzzySuggestModal<Choice> {
       return names.join(" / ");
     };
     this.choices = [
-      ...snapshot.containers.filter((item) => item.container_type === "list")
+      ...navigable.filter((item) => item.container_type === "list")
         .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${path(item.id)}` })),
       ...snapshot.tasks.map((item): Choice => ({
         type: "task", id: item.id,

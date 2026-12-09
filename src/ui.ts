@@ -1,5 +1,6 @@
 import { App, Modal, Notice, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, taskCompletion, type Container, type Mutation, type Snapshot, type Task } from "./api";
+import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
 
@@ -24,15 +25,6 @@ export function copyReference(reference: Reference): void {
     () => new Notice("Pending embed copied."),
     () => new Notice("Couldn’t copy the embed. Use Pending: Insert task or list embed from the command palette."),
   );
-}
-
-export function ordered<T extends { order: number | string; id: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => {
-    const orderA = BigInt(a.order);
-    const orderB = BigInt(b.order);
-    if (orderA === orderB) return a.id.localeCompare(b.id);
-    return orderA < orderB ? -1 : 1;
-  });
 }
 
 export class EditDialog extends Modal {
@@ -176,6 +168,7 @@ export function renderTask(
 
 export function renderList(
   parent: HTMLElement, list: Container, snapshot: Snapshot, store: PendingStore, app: App, workspace: boolean,
+  workspaceRoot = false,
 ): void {
   const header = parent.createDiv({ cls: "pending-list-header" });
   const icon = header.createSpan({ cls: "pending-leading-icon" });
@@ -183,7 +176,7 @@ export function renderList(
   header.createEl(workspace ? "h2" : "h4", { text: list.name });
   if (canWrite(snapshot, list)) {
     iconButton(header, "plus", `Add task to ${list.name}`, () => new EditDialog(app, store, list, "create-task").open());
-    if (workspace && !list.is_scratch) {
+    if (workspace && !list.is_scratch && !workspaceRoot) {
       iconButton(header, "pencil", `Rename ${list.name}`, () => new EditDialog(app, store, list, "rename-list").open());
     }
   }
