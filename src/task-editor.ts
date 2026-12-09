@@ -10,28 +10,61 @@ export interface TaskEditorTarget {
   parent?: Task;
 }
 
+type Option = [value: string, label: string, icon?: string];
+const styledPicker = globalThis.CSS?.supports("appearance", "base-select")
+  && CSS.supports("selector(::picker(select))");
+
+function glyph(parent: HTMLElement, icon: string): void {
+  setIcon(parent.createSpan({ prepend: true, cls: "pending-editor-icon", attr: { "aria-hidden": "true" } }), icon);
+}
+
 function setting(parent: HTMLElement, icon: string, label: string): Setting {
   const field = new Setting(parent).setName(label);
-  const glyph = field.nameEl.createSpan({ cls: "pending-editor-icon", prepend: true, attr: { "aria-hidden": "true" } });
-  setIcon(glyph, icon);
+  field.settingEl.addClass("pending-editor-field");
+  field.controlEl.dataset.icon = icon;
   return field;
 }
 
-function select(field: Setting, label: string, options: [string, string][], value: string): HTMLSelectElement {
-  const control = field.controlEl.createEl("select", { cls: "dropdown", attr: { "aria-label": label } });
+function controlShell(parent: HTMLElement, icon: string): HTMLElement {
+  const shell = parent.createDiv({ cls: "pending-editor-control" });
+  glyph(shell, icon);
+  return shell;
+}
+
+function select(field: Setting, label: string, options: Option[], value: string): HTMLSelectElement {
+  const icon = field.controlEl.dataset.icon!;
+  const control = controlShell(field.controlEl, icon).createEl("select", {
+    attr: { "aria-label": label, "data-icon": icon },
+  });
+  if (styledPicker) {
+    const trigger = control.createEl("button", { attr: { type: "button" } });
+    trigger.append(control.doc.createElement("selectedcontent"));
+  }
   setOptions(control, options, value);
   return control;
 }
 
-function setOptions(control: HTMLSelectElement, options: [string, string][], value: string): void {
-  control.empty();
-  for (const [id, label] of options) control.createEl("option", { text: label, value: id });
+function setOptions(control: HTMLSelectElement, options: Option[], value: string): void {
+  for (const option of Array.from(control.options)) option.remove();
+  for (const [id, label, icon] of options) {
+    const option = control.createEl("option", { text: label, value: id });
+    if (styledPicker) glyph(option, icon ?? (id ? control.dataset.icon! : "minus"));
+  }
   control.value = options.some(([id]) => id === value) ? value : options[0]?.[0] ?? "";
 }
 
 function input(field: Setting, label: string, type: string, value = ""): HTMLInputElement {
-  const control = field.controlEl.createEl("input", { attr: { type, "aria-label": label } });
+  const icon = field.controlEl.dataset.icon!;
+  if (type === "checkbox") glyph(field.nameEl, icon);
+  const parent = type === "checkbox" ? field.controlEl : controlShell(field.controlEl, icon);
+  const control = parent.createEl("input", { attr: { type, "aria-label": label } });
   control.value = value;
+  return control;
+}
+
+function action<T extends HTMLElement>(control: T, icon: string): T {
+  control.addClass("pending-editor-action");
+  glyph(control, icon);
   return control;
 }
 
@@ -66,14 +99,16 @@ export class TaskEditor extends Modal {
     const form = this.contentEl.createEl("form", { cls: "pending-task-editor", attr: { novalidate: "" } });
     const fields = form.createEl("fieldset", { cls: "pending-editor-fields" });
     const taskFields = fields.createEl("section");
-    const title = input(setting(taskFields, "text-cursor-input", "Title"), "Title", "text", task?.title);
+    const titleField = setting(taskFields, "text-cursor-input", "Title").setClass("pending-editor-stacked");
+    const title = input(titleField, "Title", "text", task?.title);
     title.maxLength = 500;
-    const description = setting(taskFields, "file-text", "Description").controlEl.createEl("textarea", {
+    const descriptionField = setting(taskFields, "file-text", "Description").setClass("pending-editor-stacked");
+    const description = controlShell(descriptionField.controlEl, "file-text").createEl("textarea", {
       attr: { "aria-label": "Description", rows: "4", maxlength: "50000" },
     });
     description.value = task?.description ?? "";
-    const priority = select(setting(taskFields, "flag", "Priority"), "Priority", [
-      ["0", "None"], ["1", "Low"], ["2", "Medium"], ["3", "High"],
+    const priority = select(setting(taskFields, "zap", "Priority"), "Priority", [
+      ["0", "None", "minus"], ["1", "Low"], ["2", "Medium"], ["3", "High"],
     ], String(task?.priority ?? 0));
     const status = select(setting(taskFields, "circle-check", "Status"), "Status", [], "");
     const organize = fields.createEl("section");
@@ -114,7 +149,8 @@ export class TaskEditor extends Modal {
     const updateLocation = (keepParent: string | null, keepStage: string | null) => {
       const destination = snapshot.containers.find((item) => item.id === location.value);
       stages = permittedStages(snapshot.capabilities.stages, task?.workflow_id ?? destination?.workflow_id, task ?? null);
-      const choices: [string, string][] = stages.map((stage) => [stage.id, stage.name]);
+      const stageIcons = { open: "circle", pending: "clock", done: "circle-check" };
+      const choices: Option[] = stages.map((stage) => [stage.id, stage.name, stageIcons[stage.category]]);
       if (keepStage && !choices.some(([id]) => id === keepStage)) {
         choices.unshift([keepStage, "Current status"]);
       }
@@ -174,6 +210,7 @@ export class TaskEditor extends Modal {
       ["day", "Days"], ["week", "Weeks"], ["month", "Months"], ["year", "Years"],
     ], task?.recurrence?.rule?.unit ?? "day");
     const weekdays = setting(repeatDetails, "calendar-days", "Weekdays");
+    glyph(weekdays.nameEl, "calendar-days");
     const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
     const dayFields = days.map((day) => {
       const label = weekdays.controlEl.createEl("label", { cls: "pending-editor-weekday" });
@@ -217,38 +254,42 @@ export class TaskEditor extends Modal {
     const appearance = this.appearance(fields);
 
     const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
-    const footer = form.createDiv({ cls: "modal-button-container pending-editor-actions" });
+    const footer = form.createDiv({ cls: "pending-editor-actions" });
+    const tools = footer.createDiv({ cls: "pending-editor-tools" });
+    const commit = footer.createDiv({ cls: "pending-editor-commit" });
     const addSubtask = task && list && canWrite(snapshot, list)
-      ? footer.createEl("button", { text: "Add subtask", attr: { type: "button" } }) : null;
+      ? tools.createEl("button", { text: "Add subtask", cls: "is-quiet", attr: { type: "button" } }) : null;
     addSubtask?.addEventListener("click", () => {
       if (!task || !list || !store.snapshot) return;
       new TaskEditor(this.app, store, store.snapshot, { list, parent: task }).open();
     });
-    if (addSubtask) this.buttonIcon(addSubtask, "list-plus");
+    if (addSubtask) action(addSubtask, "list-plus");
     const url = task ? store.taskUrl(task.id) : "";
     if (url) {
-      const link = footer.createEl("a", {
-        text: "Open in Pending", cls: "external-link pending-editor-link", href: url,
+      const link = tools.createEl("a", {
+        text: "Open in Pending", cls: "is-quiet", href: url,
         attr: { target: "_blank", rel: "noopener noreferrer" },
       });
-      this.buttonIcon(link, "external-link");
+      action(link, "external-link");
     }
     const trash = task?.effective_role === "owner"
-      ? footer.createEl("button", { text: "Move to Trash", attr: { type: "button" } }) : null;
+      ? tools.createEl("button", { text: "Move to Trash", cls: "is-quiet is-danger", attr: { type: "button" } }) : null;
     trash?.addEventListener("click", () => {
       if (task) new TrashTaskDialog(this.app, store, task, () => this.close()).open();
     });
-    if (trash) this.buttonIcon(trash, "trash-2");
-    const cancel = footer.createEl("button", { text: "Cancel", attr: { type: "button" } });
-    this.buttonIcon(cancel, "x");
+    if (trash) action(trash, "trash-2");
+    const cancel = action(commit.createEl("button", { text: "Cancel", attr: { type: "button" } }), "x");
     cancel.addEventListener("click", () => this.close());
-    const save = footer.createEl("button", { text: task ? "Save" : "Add task", cls: "mod-cta", attr: { type: "submit" } });
-    this.buttonIcon(save, task ? "check" : "plus");
+    const save = action(commit.createEl("button", {
+      text: task ? "Save" : "Add task", cls: "mod-cta is-primary", attr: { type: "submit" },
+    }), task ? "check" : "plus");
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (save.disabled) return;
-      const invalid = form.querySelector<HTMLInputElement>(":invalid");
+      const invalid = form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        "input:invalid, select:invalid, textarea:invalid",
+      );
       if (invalid) {
         error.setText(invalid.validationMessage);
         invalid.focus();
@@ -305,11 +346,6 @@ export class TaskEditor extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
-  }
-
-  private buttonIcon(control: HTMLElement, icon: string): void {
-    control.addClass("pending-editor-action");
-    setIcon(control.createSpan({ prepend: true, cls: "pending-editor-icon", attr: { "aria-hidden": "true" } }), icon);
   }
 
   private reminder(section: HTMLElement, enabled: boolean): () => TaskNotifications | null | undefined {
@@ -410,21 +446,24 @@ export class TaskEditor extends Modal {
       for (const tag of task.labels ?? []) known.set(tag.name, tag);
     }
     const field = setting(section, "tags", "Tags");
+    field.settingEl.addClass("pending-editor-tag-field");
     const wrap = field.controlEl.createDiv({ cls: "pending-editor-tags" });
     const selected = wrap.createDiv({ cls: "pending-editor-tag-list" });
     const inputRow = wrap.createDiv({ cls: "pending-editor-tag-input" });
-    const text = inputRow.createEl("input", { attr: { type: "text", maxlength: "60", "aria-label": "Tag to add", list: `pending-tags-${this.newId}` } });
+    const text = controlShell(inputRow, "tags").createEl("input", {
+      attr: { type: "text", maxlength: "60", "aria-label": "Tag to add", placeholder: "Tags", list: `pending-tags-${this.newId}` },
+    });
     const suggestions = inputRow.createEl("datalist", { attr: { id: `pending-tags-${this.newId}` } });
     for (const name of [...known.keys()].sort()) suggestions.createEl("option", { value: name });
     const add = inputRow.createEl("button", { text: "Add tag", attr: { type: "button" } });
-    this.buttonIcon(add, "plus");
+    action(add, "plus");
     const render = () => {
       selected.empty();
       for (const tag of chosen) {
         const remove = selected.createEl("button", {
           text: tag.name, attr: { type: "button", "aria-label": `Remove tag ${tag.name}` },
         });
-        this.buttonIcon(remove, "x");
+        action(remove, "x");
         remove.addEventListener("click", () => {
           chosen = chosen.filter((item) => item.id !== tag.id);
           render();
@@ -462,13 +501,16 @@ class TrashTaskDialog extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("pending-task-trash-modal");
     this.setTitle("Move task to Trash?");
     this.contentEl.createEl("p", { text: `“${this.task.title}” and its subtasks will move to Trash. You can restore them in Pending.` });
     const status = this.contentEl.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
-    const actions = this.contentEl.createDiv({ cls: "modal-button-container" });
-    const cancel = actions.createEl("button", { text: "Cancel", attr: { type: "button" } });
+    const actions = this.contentEl.createDiv({ cls: "pending-editor-commit" });
+    const cancel = action(actions.createEl("button", { text: "Cancel", attr: { type: "button" } }), "x");
     cancel.addEventListener("click", () => this.close());
-    const confirm = actions.createEl("button", { text: "Move to Trash", cls: "mod-warning", attr: { type: "button" } });
+    const confirm = action(actions.createEl("button", {
+      text: "Move to Trash", cls: "is-danger", attr: { type: "button" },
+    }), "trash-2");
     confirm.addEventListener("click", async () => {
       confirm.disabled = true;
       cancel.disabled = true;
