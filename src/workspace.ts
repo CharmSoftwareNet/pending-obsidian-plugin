@@ -491,8 +491,9 @@ export class PendingView extends ItemView {
   private renderNavigation(containers: Container[], lists: Container[], snapshot: Snapshot): void {
     const nav = this.nav;
     const top = nav.createDiv({ cls: "pending-pane-heading" });
-    leadingIcon(top, pendingIcon);
-    top.createEl("strong", { text: "Pending" });
+    const brand = top.createEl("strong", { cls: "pending-brand" });
+    leadingIcon(brand, pendingIcon);
+    brand.createSpan({ text: "pending" });
     iconButton(top, "panel-left-close", "Hide lists", () => {
       this.contentEl.removeClass("is-browsing");
       this.contentEl.addClass("is-collapsed");

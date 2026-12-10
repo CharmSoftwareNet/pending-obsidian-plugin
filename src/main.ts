@@ -26,7 +26,7 @@ export default class PendingPlugin extends Plugin {
     this.registerView(pendingViewType, (leaf) => new PendingView(leaf, this.store));
     this.addSettingTab(new PendingSettings(this.app, this));
     const open = () => { void this.openWorkspace().catch((error: unknown) => new Notice(describeError(error))); };
-    this.addRibbonIcon(pendingIcon, "Open Pending", open);
+    this.addRibbonIcon(pendingIcon, "Open Pending", open).addClass("pending-brand");
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
     this.addCommand({
       id: "open-sidebar", name: "Open Pending in right sidebar",
