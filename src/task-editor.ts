@@ -1,3 +1,5 @@
+import { descriptionEditor, priorityEditor, titleEditor } from "./task-properties";
+import { inheritAppearance } from "./appearance";
 import { attachPicker } from "./calendar";
 import { artwork, IconPicker } from "./artwork";
 import { App, Modal, Notice, Setting, setIcon } from "obsidian";
@@ -85,14 +87,15 @@ function pathName(record: Container, byId: Map<string, Container>): string {
 
 export class TaskEditor extends Modal {
   constructor(app: App, private readonly store: PendingStore, private readonly snapshot: Snapshot,
-    private readonly target: TaskEditorTarget) {
+    private readonly target: TaskEditorTarget, source: HTMLElement) {
     super(app);
+    inheritAppearance(this.modalEl, source);
   }
 
   onOpen(): void {
-    this.setTitle(this.target.task ? "Task settings" : this.target.parent ? "Add subtask" : "Add task");
+    this.setTitle(this.target.task ? this.target.task.title : this.target.parent ? "Add subtask" : "Add task");
     this.modalEl.addClass("pending-task-editor-modal");
-    new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl);
+    new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl, this.titleEl);
   }
 
   onClose(): void {
@@ -112,7 +115,7 @@ export class TaskForm {
     private readonly close: () => void,
   ) {}
 
-  mount(host: HTMLElement): void {
+  mount(host: HTMLElement, header: HTMLElement): void {
     const { task, parent } = this.target;
     const { snapshot, store } = this;
     const list = this.target.list ?? snapshot.containers.find((item) => item.id === task?.container_id) ?? null;
@@ -129,19 +132,19 @@ export class TaskForm {
       summary.createSpan({ text: name });
       return panel;
     };
-    const taskFields = fields.createEl("section");
+    const taskFields = fields.createEl("section", { cls: "pending-properties" });
+    const heading = taskFields.createDiv({ cls: "pending-property-heading" });
+    glyph(heading, "square-check");
+    heading.createSpan({ text: "Task details" });
     const titleField = setting(taskFields, "text-cursor-input", "Title").setClass("pending-editor-stacked");
     const title = input(titleField, "Title", "text", task?.title);
     title.maxLength = 500;
-    const descriptionField = setting(taskFields, "file-text", "Description").setClass("pending-editor-stacked");
-    const description = controlShell(descriptionField.controlEl, "file-text").createEl("textarea", {
-      attr: { "aria-label": "Description", rows: "4", maxlength: "50000" },
-    });
-    description.value = task?.description ?? "";
-    const priority = select(setting(taskFields, "zap", "Priority"), "Priority", [
-      ["0", "None", "minus"], ["1", "Low"], ["2", "Medium"], ["3", "High"],
-    ], String(task?.priority ?? 0));
-    const status = select(setting(taskFields, "circle-check", "Status"), "Status", [], "");
+    const rename = task ? titleEditor(header, store, task, titleField.settingEl, title) : null;
+    const description = descriptionEditor(taskFields, task?.description ?? "");
+    const priority = priorityEditor(taskFields, task?.priority ?? 0);
+    const pair = taskFields.createDiv({ cls: "pending-property-pair" });
+    const statusField = setting(pair, "square", "Status");
+    const status = select(statusField, "Status", [], "");
     const subtasks = section("Subtasks", "list-tree");
     const tree = workspaceNavigation(snapshot);
     const byId = new Map(tree.containers.map((item) => [item.id, item]));
@@ -152,7 +155,7 @@ export class TaskForm {
       && (!task || item.workflow_id === task.workflow_id));
     if (list && !locations.some((location) => list.id === location.id)) locations.unshift(list);
     const locationField = setting(taskFields, "list", "List");
-    if (task) locationField.setDesc("Move within this Space and workflow. Use Pending for other destinations.");
+    locationField.settingEl.addClass("pending-property-list");
     const location = select(locationField, "List",
       locations.length ? locations.map((item) => [item.id, pathName(item, byId)]) : [["", "Current list"]],
       list?.id ?? "");
@@ -193,19 +196,33 @@ export class TaskForm {
       if (keepParent && !candidates.some(([id]) => id === keepParent)) candidates.unshift([keepParent, "Current parent"]);
       setOptions(parentPicker, [["", "Top-level task"], ...candidates], keepParent ?? "");
     };
+    const syncStatus = () => {
+      const category = stages.find((item) => item.id === status.value)?.category ?? task?.stage_category ?? "open";
+      statusField.settingEl.dataset.stage = category;
+      setIcon(status.parentElement!.querySelector<HTMLElement>(".pending-editor-icon")!,
+        { open: "square", pending: "clock", done: "square-check" }[category]);
+    };
+    status.addEventListener("change", syncStatus);
     updateLocation(task?.parent_id ?? parent?.id ?? null, task?.stage_id ?? null);
-    location.addEventListener("change", () => updateLocation(null, task ? status.value : null));
+    syncStatus();
+    location.addEventListener("change", () => { updateLocation(null, task ? status.value : null); syncStatus(); });
     const actorId = snapshot.capabilities.sponsor_actor_id;
     const people: [string, string][] = [["", "Unassigned"]];
     if (actorId) people.push([actorId, "Me"]);
     if (task?.assignee_id && task.assignee_id !== actorId) people.push([task.assignee_id, task.assignee_display ?? "Current assignee"]);
-    const assigneeField = setting(taskFields, "user-round", "Assignee")
-      .setDesc("Assign to yourself or clear the assignment. Choose other members in Pending.");
+    const assigneeField = setting(pair, "user-round", "Assignee");
+    pair.prepend(assigneeField.settingEl);
     const assignee = select(assigneeField, "Assignee", people, task?.assignee_id ?? this.target.assigneeId ?? "");
     assignee.disabled = !!task?.turn_taking;
+    assignee.title = "Assign to yourself or clear the assignment. Choose other members in Pending.";
+    if (task) location.title = "Move within this Space and workflow. Use Pending for other destinations.";
+    const scheduleFields = taskFields.createEl("details", { cls: "pending-property-schedule" });
+    const scheduleHeading = scheduleFields.createEl("summary");
+    glyph(scheduleHeading, "calendar");
+    const scheduleCaption = scheduleHeading.createSpan();
+    setIcon(scheduleHeading.createSpan({ cls: "pending-schedule-arrow" }), "chevron-down");
+    taskFields.append(locationField.settingEl);
     const tags = this.tags(taskFields, task?.space_id ?? list?.space_id);
-
-    const scheduleFields = taskFields;
     const date = input(setting(scheduleFields, "calendar", "Scheduled date"), "Scheduled date", "date", task?.scheduled?.date ?? this.target.date);
     const time = input(setting(scheduleFields, "clock", "Time"), "Time", "time", task?.scheduled?.time ?? "");
     time.step = "1";
@@ -229,6 +246,15 @@ export class TaskForm {
       repeatSetting.setDesc([summary, !phrase && mode === "completion" ? "after completion" : "", until ? `through ${until}` : ""].filter(Boolean).join(" "));
     }
     const repeat = select(repeatSetting, "Repeat", repeatOptions, "keep");
+    const toggle = recurring.querySelector("summary")!.createEl("input", {
+      cls: "pending-repeat-switch", attr: { type: "checkbox", role: "switch", "aria-label": "Recurring task" },
+    });
+    toggle.onchange = () => {
+      repeat.value = toggle.checked ? (task?.recurrence ? "keep" : "replace") : (task?.recurrence ? "remove" : "keep");
+      recurring.open = toggle.checked;
+      if (toggle.checked && !date.value) scheduleFields.open = true;
+      repeat.dispatchEvent(new Event("change", { bubbles: true }));
+    };
     const repeatDetails = recurring.createDiv({ cls: "pending-repeat-details" });
     const mode = select(setting(repeatDetails, "repeat-2", "Repeat mode"), "Repeat mode", [
       ["calendar", "Calendar schedule"], ["completion", "After completion"],
@@ -260,11 +286,17 @@ export class TaskForm {
     });
     const pickers = [date, time, until].map((control) => attachPicker(this.app, control));
     const updateSchedule = () => {
+      const day = date.value && new Date(date.value + "T12:00:00").toLocaleDateString(undefined,
+        { month: "short", day: "numeric", year: "numeric" });
+      scheduleCaption.setText(day ? [day, time.value.slice(0, 5)].filter(Boolean).join(" · ") : "Date & time");
+      scheduleHeading.setAttribute("aria-label", day ? "Date & time, " + scheduleCaption.textContent : "Date & time");
       date.disabled = !scheduleSupported;
       time.disabled = !scheduleSupported || !date.value;
       zone.disabled = time.disabled;
       duration.disabled = time.disabled || !time.value;
       repeat.disabled = !scheduleSupported || !!task?.turn_taking;
+      toggle.checked = repeat.value === "replace" || (repeat.value === "keep" && !!task?.recurrence);
+      toggle.disabled = repeat.disabled;
       repeatDetails.hidden = repeat.disabled || repeat.value !== "replace";
       interval.disabled = repeatDetails.hidden;
       weekdays.settingEl.hidden = mode.value !== "calendar" || unit.value !== "week";
@@ -295,12 +327,12 @@ export class TaskForm {
         row.onclick = () => {
           const fresh = store.snapshot;
           const item = fresh?.tasks.find((item) => item.id === child.id);
-          if (fresh && item && canWrite(fresh, item)) new TaskEditor(this.app, store, fresh, { task: item }).open();
+          if (fresh && item && canWrite(fresh, item)) new TaskEditor(this.app, store, fresh, { task: item }, host).open();
         };
       }
     }
     if (task) {
-      const files = section("Attachments", "paperclip");
+      const files = section("Attachments", "paperclip", true);
       const attachments = task.attachments ?? [];
       files.querySelector("summary")!.createSpan({ cls: "pending-child-count", text: String(attachments.length) });
       for (const file of attachments) files.createDiv({ cls: "pending-file-name", text: file.filename });
@@ -346,7 +378,7 @@ export class TaskForm {
       ? subtasks.createEl("button", { text: "Add subtask", cls: "is-quiet", attr: { type: "button" } }) : null;
     addSubtask?.addEventListener("click", () => {
       if (!task || !list || !store.snapshot) return;
-      new TaskEditor(this.app, store, store.snapshot, { list, parent: task }).open();
+      new TaskEditor(this.app, store, store.snapshot, { list, parent: task }, host).open();
     });
     if (addSubtask) action(addSubtask, "list-plus");
     const url = task ? store.taskUrl(task.id) : "";
@@ -360,7 +392,7 @@ export class TaskForm {
     const trash = task?.effective_role === "owner"
       ? tools.createEl("button", { text: "Move to Trash", cls: "is-quiet is-danger", attr: { type: "button" } }) : null;
     trash?.addEventListener("click", () => {
-      if (task) new TrashTaskDialog(this.app, store, task, () => this.close()).open();
+      if (task) new TrashTaskDialog(this.app, store, task, () => this.close(), host).open();
     });
     if (trash) action(trash, "trash-2");
     const cancel = action(commit.createEl("button", { text: "Cancel", attr: { type: "button" } }), "x");
@@ -372,6 +404,12 @@ export class TaskForm {
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (save.disabled) return;
+      if (!title.value.trim()) {
+        titleField.settingEl.hidden = false;
+        title.focus();
+        error.setText("Enter a task title.");
+        return;
+      }
       const invalid = form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
         "input:invalid, select:invalid, textarea:invalid",
       );
@@ -388,7 +426,7 @@ export class TaskForm {
         duration_minutes: timeValue && duration.value ? duration.valueAsNumber : null,
       } : null;
       const draft: TaskDraft = {
-        title: title.value, description: description.value, priority: Number(priority.value),
+        title: title.value, description: description.value, priority: priority(),
         labels: tags(), assigneeId: assignee.value || null, containerId: location.value || null,
         parentId: parentPicker.value || null, stageId: status.value || null, schedule,
         repeat: repeat.value as RepeatChange, notifications: reminder(), appearance: appearance(),
@@ -427,10 +465,11 @@ export class TaskForm {
         error.setText(describeError(reason));
         this.saving = false;
         fields.disabled = false;
+        if (draft.repeat === "replace" && !date.value) { scheduleFields.open = true; date.focus(); }
         for (const control of controls) control.disabled = false;
       }
     });
-    title.focus({ preventScroll: true });
+    (rename ?? title).focus({ preventScroll: true });
   }
 
   private reminder(section: HTMLElement, enabled: boolean): () => TaskNotifications | null | undefined {
@@ -542,12 +581,11 @@ export class TaskForm {
     const selected = wrap.createDiv({ cls: "pending-editor-tag-list" });
     const inputRow = wrap.createDiv({ cls: "pending-editor-tag-input" });
     const text = controlShell(inputRow, "tags").createEl("input", {
-      attr: { type: "text", maxlength: "60", "aria-label": "Tag to add", placeholder: "Tags", list: `pending-tags-${this.newId}` },
+      attr: { type: "text", maxlength: "60", "aria-label": "Tag to add", placeholder: "Type a tag and press Enter", list: `pending-tags-${this.newId}` },
     });
     const suggestions = inputRow.createEl("datalist", { attr: { id: `pending-tags-${this.newId}` } });
     for (const name of [...known.keys()].sort()) suggestions.createEl("option", { value: name });
-    const add = inputRow.createEl("button", { text: "Add tag", attr: { type: "button" } });
-    action(add, "plus");
+
     const render = () => {
       selected.empty();
       for (const tag of chosen) {
@@ -579,7 +617,7 @@ export class TaskForm {
     text.addEventListener("keydown", (event) => {
       if (event.key === "Enter") { event.preventDefault(); addTag(); }
     });
-    add.addEventListener("click", addTag);
+
     render();
     return () => {
       if (text.value.trim()) addTag();
@@ -589,8 +627,9 @@ export class TaskForm {
 }
 
 class TrashTaskDialog extends Modal {
-  constructor(app: App, private readonly store: PendingStore, private readonly task: Task, private readonly saved: () => void) {
+  constructor(app: App, private readonly store: PendingStore, private readonly task: Task, private readonly saved: () => void, source: HTMLElement) {
     super(app);
+    inheritAppearance(this.modalEl, source);
   }
 
   onOpen(): void {

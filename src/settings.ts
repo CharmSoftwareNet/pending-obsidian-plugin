@@ -1,3 +1,4 @@
+import { readAppearance, type AppearanceSettings, type Surface, type Theme } from "./appearance";
 import { App, Notice, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import { describeError, productionOrigin, verifyOrigin } from "./api";
 import type PendingPlugin from "./main";
@@ -7,7 +8,8 @@ export interface ConnectionSettings {
   secretId: string;
 }
 
-export const defaultSettings: ConnectionSettings = { origin: productionOrigin, secretId: "" };
+export type PluginSettings = ConnectionSettings & AppearanceSettings;
+export const defaultSettings: PluginSettings = { origin: productionOrigin, secretId: "", ...readAppearance() };
 
 export class PendingSettings extends PluginSettingTab {
   constructor(app: App, private readonly plugin: PendingPlugin) {
@@ -17,6 +19,27 @@ export class PendingSettings extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    new Setting(containerEl).setName("Appearance").setHeading();
+    const theme = (key: Surface, label: string) => {
+      new Setting(containerEl).setName(label).addDropdown((dropdown) => dropdown
+        .addOption("pending", "Pending")
+        .addOption("obsidian", "Obsidian")
+        .setValue(this.plugin.settings[key])
+        .onChange(async (value) => {
+          dropdown.setDisabled(true);
+          try {
+            await this.plugin.saveAppearance(key, value as Theme);
+          } catch (error) {
+            dropdown.setValue(this.plugin.settings[key]);
+            new Notice(describeError(error));
+          } finally {
+            dropdown.setDisabled(false);
+          }
+        }));
+    };
+    theme("workspace", "Workspace");
+    theme("embeds", "Note embeds");
+    new Setting(containerEl).setName("Connection").setHeading();
     let origin = this.plugin.settings.origin;
     let secretId = this.plugin.settings.secretId;
     new Setting(containerEl)

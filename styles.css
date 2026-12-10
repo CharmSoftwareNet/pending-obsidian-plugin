@@ -1,5 +1,5 @@
 /* Pending web themes.css. Keep host variables local to plugin-owned surfaces. */
-:is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview) {
+:is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview):not(:where(.pending-native)) {
   --pending-paper: #f5f4fc;
   --pending-surface: #ffffff;
   --pending-sidebar: #eeebfa;
@@ -17,10 +17,11 @@
   --pending-green: #137a5a;
   --pending-raised: #faf9ff;
   --pending-blue: #2563eb;
+  --pending-on-accent: #fff;
   color-scheme: light;
 }
 
-.theme-dark :is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview) {
+.theme-dark :is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview):not(:where(.pending-native)) {
   --pending-paper: #171424;
   --pending-surface: #231f34;
   --pending-sidebar: #1d192e;
@@ -38,10 +39,11 @@
   --pending-green: #6ee3b6;
   --pending-raised: #2a243e;
   --pending-blue: #83b8ff;
+  --pending-on-accent: #24123c;
   color-scheme: dark;
 }
 
-:is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview) {
+:is(.pending-workspace, .pending-embed, .pending-task-editor-modal, .pending-task-trash-modal, .pending-schedule-picker, .pending-dialog, .pending-drag-preview):not(:where(.pending-native)) {
   --pending-primary: #7132cc;
   --pending-primary-hover: #833ee0;
   --pending-list-icon: var(--pending-cyan);
@@ -80,6 +82,51 @@
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
 }
+
+/* Native surfaces map Pending roles to inherited Obsidian theme variables. */
+.pending-native {
+  --pending-paper: var(--background-primary);
+  --pending-surface: var(--background-primary);
+  --pending-sidebar: var(--background-secondary);
+  --pending-raised: var(--background-secondary-alt, var(--background-secondary));
+  --pending-soft: var(--background-modifier-hover);
+  --pending-ink: var(--text-normal);
+  --pending-muted: var(--text-muted);
+  --pending-accent: var(--text-accent);
+  --pending-on-accent: var(--text-on-accent);
+  --pending-primary: var(--interactive-accent);
+  --pending-primary-hover: var(--interactive-accent-hover);
+  --pending-danger: var(--text-error);
+  --pending-shadow: transparent;
+  --pending-line: var(--background-modifier-border);
+  --pending-amber: var(--color-orange);
+  --pending-green: var(--color-green);
+  --pending-blue: var(--icon-color);
+  --pending-cyan: var(--icon-color);
+  --pending-list-icon: var(--icon-color);
+  --pending-folder: var(--icon-color);
+  --pending-pink: var(--color-pink);
+  --pending-violet: var(--color-purple);
+  --pending-control-height: 34px;
+  --pending-editor-inset: 14px;
+}
+
+.pending-native:is(.pending-workspace, .modal, .pending-drag-preview) {
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+}
+
+.pending-native.pending-embed { color: var(--text-normal); font: inherit; }
+.pending-native .pending-brand, .pending-native.pending-brand {
+  --pending-diamond: currentColor;
+  --pending-check: currentColor;
+  --pending-wordmark: var(--text-normal);
+}
+
+.pending-native .pending-task-row { font-size: 1em; }
+.pending-native .pending-center .pending-list-heading { font-family: var(--font-interface); }
+.pending-native :is(.pending-capture-submit, .pending-capture-close) { --pending-accent: var(--interactive-accent); }
 
 .modal:is(.pending-dialog, .pending-schedule-picker, .pending-task-editor-modal, .pending-task-trash-modal) {
   color: var(--pending-ink);
@@ -187,7 +234,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   --pending-wordmark: #7029d6;
 }
 
-.theme-dark .pending-brand {
+.theme-dark .pending-brand:where(:not(.pending-native, .pending-native *)) {
   --pending-diamond: #a76df4;
   --pending-check: #d2adff;
   --pending-wordmark: #bd91fb;
@@ -622,12 +669,11 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   .pending-pane-heading { flex-wrap: wrap; }
   .pending-center .pending-pane-heading .pending-list-heading { font-size: 19px; }
   .pending-pane-heading .pending-list-heading { min-width: 7ch; }
-  .pending-tree .pending-pane-heading strong.pending-brand { font-size: 21px; }
 }
 
 .modal.pending-task-editor-modal {
   --pending-editor-inset: clamp(12px, 3vw, 22px);
-  --pending-control-height: 36px;
+  --pending-control-height: 40px;
   width: min(688px, calc(100% - 16px));
   max-width: none;
   max-height: min(88dvh, 860px);
@@ -681,15 +727,8 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   min-inline-size: 0;
   min-block-size: 0;
   margin: 0;
-  padding: 14px var(--pending-editor-inset) 18px;
+  padding: 0 var(--pending-editor-inset) 16px;
   border: 0;
-}
-
-.pending-editor-fields > section + section,
-.pending-editor-appearance {
-  margin-block-start: 14px;
-  padding-block-start: 14px;
-  border-block-start: 1px solid var(--pending-line);
 }
 
 .pending-task-editor .setting-item-heading {
@@ -933,9 +972,6 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
     margin-inline-start: auto;
   }
 
-  .pending-editor-control select[data-icon="zap"] option[value="1"] .pending-editor-icon { color: var(--pending-list-icon); }
-  .pending-editor-control select[data-icon="zap"] option[value="2"] .pending-editor-icon { color: var(--pending-folder); }
-  .pending-editor-control select[data-icon="zap"] option[value="3"] .pending-editor-icon { color: var(--pending-pink); }
 }
 
 .pending-editor-actions,
@@ -1115,10 +1151,6 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 
 .is-phone .modal.pending-task-editor-modal .pending-editor-field .setting-item-control {
   margin-top: 0;
-}
-
-.is-phone .pending-editor-tag-input button.pending-editor-action {
-  width: auto;
 }
 
 .is-phone .pending-editor-actions {
@@ -1377,4 +1409,351 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 }
 @container tasklist (width < 300px) {
   .pending-view-actions .pending-filter-trigger > span:not(.pending-leading-icon) { display: none; }
+}
+
+/* Pending's compact title-first composer. Keep the title and submit button together. */
+.modal.pending-capture {
+  box-sizing: border-box;
+  width: min(860px, calc(100vw - 32px));
+  max-width: none;
+  padding: 20px;
+  overflow: auto;
+}
+
+.pending-capture .modal-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pending-capture .modal-close-button, .pending-capture button.pending-capture-cancel { display: none; }
+@media (any-pointer: coarse) {
+  .pending-capture button.pending-capture-cancel { display: inline-flex; order: -1; flex: none; }
+}
+.pending-capture .modal-content { padding: 0; margin: 0; overflow: visible; }
+.pending-capture form, .pending-capture fieldset {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 14px;
+}
+
+.pending-capture-entry, .pending-capture-options, .pending-capture-schedule:not([hidden]),
+.pending-capture-close, .pending-capture-title, .pending-capture button.pending-capture-chip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.pending-capture-entry { gap: 10px; }
+.pending-capture-title {
+  flex: 1;
+  padding-inline: 12px;
+  gap: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pending-line);
+  background: var(--pending-surface);
+}
+
+.pending-capture-title:focus-within {
+  outline: 3px solid var(--pending-accent);
+  outline-offset: 3px;
+}
+
+.pending-capture .pending-capture-title input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--pending-ink);
+  padding: 0;
+  box-shadow: none;
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+}
+
+.pending-capture-title input::placeholder { color: var(--pending-muted); }
+.pending-capture button.pending-capture-submit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pending-accent);
+  color: var(--pending-on-accent);
+  box-shadow: none;
+  --icon-size: 22px;
+}
+
+.pending-capture button.pending-capture-submit:hover {
+  background: color-mix(in srgb, var(--pending-accent) 88%, var(--pending-ink));
+}
+
+.pending-capture-options, .pending-capture-schedule { flex-wrap: wrap; }
+.pending-capture button.pending-capture-chip {
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  height: auto;
+  padding: 5px 8px;
+  border: 1px solid var(--pending-line);
+  border-radius: 8px;
+  color: var(--pending-muted);
+  background: var(--pending-raised);
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: none;
+}
+
+.pending-capture button.pending-capture-chip:is(:hover, .has-value, [aria-expanded="true"]) {
+  color: var(--pending-accent);
+  background: var(--pending-soft);
+}
+
+.pending-capture-chip .pending-leading-icon:first-child { color: var(--pending-accent); --icon-size: 15px; }
+.pending-capture-chip .pending-leading-icon:last-child { --icon-size: 12px; }
+.pending-capture-caption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pending-capture-destination .pending-capture-caption { max-width: 220px; font-weight: 400; }
+.pending-capture-close { margin-inline-start: auto; color: var(--pending-muted); font-size: 12px; cursor: pointer; }
+.pending-capture-close input[type="checkbox"] { margin: 0; --checkbox-size: 16px; --checkbox-color: var(--pending-accent); --checkbox-marker-color: var(--pending-on-accent); }
+.pending-capture-schedule .pending-editor-control { flex: 1 1 175px; }
+.pending-capture .pending-editor-control input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 10px;
+  color: var(--pending-ink);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .modal.pending-capture { padding: 14px; }
+  .pending-capture-entry { gap: 8px; }
+  .pending-capture .pending-capture-close { min-height: 34px; }
+}
+
+/* Pending web task properties, shared by the details pane and note dialog. */
+.pending-task-editor-modal.pending-details {
+  --pending-editor-inset: clamp(14px, 5cqw, 25px);
+  --pending-control-height: 40px;
+}
+.pending-task-editor-modal .pending-editor-scroll {
+  background: var(--pending-paper);
+  container: properties / inline-size;
+}
+.pending-task-editor-modal .pending-pane-heading,
+.modal.pending-task-editor-modal .modal-header { background: var(--pending-paper); }
+.pending-details .pending-pane-heading { padding: 16px var(--pending-editor-inset); }
+.pending-record-title {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--pending-ink);
+  white-space: normal;
+}
+.pending-record-title strong {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.pending-record-title .pending-artwork { color: var(--pending-accent); }
+.pending-task-editor-modal button.pending-property-button:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 30px;
+  padding: 3px 7px;
+  color: var(--pending-accent);
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  font: 400 13px/1.4 var(--font-interface);
+  --icon-size: 15px;
+}
+.pending-property-button > span:first-child,
+.pending-description-heading > span:nth-child(2),
+.pending-schedule-arrow { display: inline-flex; align-items: center; }
+.pending-record-title button.pending-property-button:not([hidden]) { color: var(--pending-muted); }
+.pending-task-editor-modal button.pending-property-button:hover:not([hidden]) { background: var(--pending-soft); }
+.pending-properties { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-bottom: 22px; }
+.pending-editor-fields .pending-property-heading,
+.pending-editor-fields .pending-editor-appearance > summary {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  box-sizing: border-box;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--pending-editor-inset));
+  padding: 9px var(--pending-editor-inset);
+  border-block: 1px solid var(--pending-line);
+  background: var(--pending-raised);
+  color: var(--pending-ink);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.pending-editor-fields .pending-property-heading { border-top: 0; }
+.pending-editor-fields .pending-editor-appearance { margin: 0; padding: 0; border: 0; }
+.pending-editor-fields .pending-editor-appearance[open] { padding-bottom: 14px; }
+.pending-editor-fields .pending-editor-appearance[open] > summary { margin-bottom: 10px; }
+.pending-editor-appearance:not([open]) + .pending-editor-appearance > summary { border-top: 0; }
+.pending-property-heading .pending-editor-icon,
+.pending-editor-appearance > summary .pending-editor-icon { color: var(--pending-accent); }
+.pending-editor-appearance .pending-child-count {
+  margin-inline-start: auto;
+  padding: 0 6px;
+  border: 1px solid var(--pending-line);
+  border-radius: 5px;
+  background: var(--pending-surface);
+}
+.pending-description-heading, .pending-priority, .pending-property-schedule > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 550;
+}
+.pending-description-heading { font-size: 16px; --icon-size: 16px; }
+.pending-description-heading > span:nth-child(2) { color: var(--pending-muted); }
+.pending-description-heading button { margin-inline-start: auto; }
+.pending-description-body, .pending-task-editor textarea.pending-description-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 6px;
+  padding: 12px;
+  border: 1px solid var(--pending-line);
+  border-radius: 6px;
+  background: var(--pending-surface);
+  color: var(--pending-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pending-properties [hidden], .pending-capture [hidden] { display: none !important; }
+.pending-description-body.is-empty { cursor: text; color: var(--pending-muted); }
+.pending-task-editor textarea.pending-description-input { min-height: 150px; resize: vertical; }
+.pending-description-preview { overflow: auto; }
+.pending-description-preview.is-collapsed { max-height: 6em; overflow: hidden; }
+.pending-description-preview > :first-child { margin-block-start: 0; }
+.pending-description-preview > :last-child { margin-block-end: 0; }
+.pending-description-preview p { margin-block: 1em; }
+.pending-description-preview pre { white-space: pre-wrap; }
+.pending-description-preview a { color: var(--pending-accent); }
+.pending-description-body button[aria-expanded="true"] svg,
+.pending-property-schedule[open] .pending-schedule-arrow { transform: rotate(180deg); }
+.pending-priority { margin-bottom: 6px; font-size: 14px; }
+.pending-priority > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+.pending-priority label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 36px;
+  padding: 4px 3px;
+  border: 1px solid var(--pending-line);
+  border-radius: 7px;
+  color: var(--pending-muted);
+  background: var(--pending-paper);
+  font-size: 11px;
+  font-weight: 400;
+  cursor: pointer;
+  --priority-color: var(--pending-muted);
+}
+.pending-priority label.priority-1 { --priority-color: var(--pending-cyan); }
+.pending-priority label.priority-2 { --priority-color: var(--pending-amber); }
+.pending-priority label.priority-3 { --priority-color: var(--pending-pink); }
+.pending-priority label > span { display: flex; }
+.pending-priority label svg { width: 11px; height: 14px; color: var(--priority-color); fill: currentColor; }
+.pending-priority label input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
+.pending-priority label:has(input:checked) {
+  background: color-mix(in srgb, var(--priority-color) 12%, var(--pending-surface));
+  border-color: var(--priority-color);
+  color: var(--pending-ink);
+  font-weight: 650;
+}
+.pending-priority label:has(input:focus-visible) { outline: 2px solid var(--pending-accent); outline-offset: 1px; }
+.pending-property-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.pending-task-editor .pending-properties :is(.pending-property-pair .pending-editor-field, .pending-property-list, .pending-editor-tag-field):not([hidden]) {
+  display: block;
+  min-width: 0;
+  padding: 0;
+}
+.pending-property-pair .setting-item-info, .pending-property-list .setting-item-info { display: none; }
+.pending-property-pair .setting-item-control, .pending-property-list .setting-item-control { margin: 0; }
+.pending-property-pair .pending-editor-control select { text-align: end; }
+.pending-property-pair [data-stage] .pending-editor-control {
+  color: var(--stage);
+  border-color: color-mix(in srgb, var(--stage) 45%, var(--pending-line));
+  background: color-mix(in srgb, var(--stage) 6%, var(--pending-surface));
+}
+.pending-property-pair [data-stage="open"] { --stage: var(--pending-danger); }
+.pending-property-pair [data-stage="pending"] { --stage: var(--pending-amber); }
+.pending-property-pair [data-stage="done"] { --stage: var(--pending-green); }
+.pending-property-schedule > summary {
+  min-height: var(--pending-control-height);
+  padding: 6px 12px;
+  border: 1px solid var(--pending-line);
+  border-radius: 9px;
+  color: var(--pending-muted);
+  background: var(--pending-surface);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  list-style: none;
+}
+.pending-property-schedule > summary .pending-editor-icon { margin-inline-end: auto; color: var(--pending-accent); }
+.pending-schedule-arrow { --icon-size: 15px; }
+.pending-property-schedule[open] summary { margin-bottom: 6px; }
+.pending-editor-appearance > summary input.pending-repeat-switch[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 36px;
+  height: 21px;
+  padding: 0;
+  margin: 0 0 0 auto;
+  border-radius: 16px;
+  border: 1px solid var(--pending-muted);
+  background: var(--pending-surface);
+  cursor: pointer;
+}
+.pending-editor-appearance > summary input.pending-repeat-switch[type="checkbox"]::after { display: none; }
+.pending-editor-appearance > summary input.pending-repeat-switch[type="checkbox"]::before {
+  content: "";
+  display: block;
+  margin: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--pending-muted);
+}
+.pending-editor-appearance > summary input.pending-repeat-switch[type="checkbox"]:checked { background: var(--pending-accent); border-color: var(--pending-accent); }
+.pending-editor-appearance > summary input.pending-repeat-switch[type="checkbox"]:checked::before { transform: translateX(15px); background: var(--pending-on-accent); }
+@container properties (width < 365px) {
+  .pending-priority { display: grid; gap: 6px; }
+  .pending-property-pair { grid-template-columns: minmax(0, 1fr); }
+  .pending-editor-fields { --pending-editor-inset: 12px; }
 }

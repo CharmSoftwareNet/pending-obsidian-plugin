@@ -18,6 +18,7 @@ export class PendingEmbed extends MarkdownRenderChild {
 
   onload(): void {
     this.containerEl.addClass("pending-embed");
+    this.register(this.store.appearance.bind(this.containerEl, "embeds"));
     this.register(this.store.subscribe(() => this.render()));
     if (!this.store.snapshot) void this.store.refresh();
     this.render();

@@ -1,9 +1,10 @@
+import { readAppearance, type Surface, type Theme } from "./appearance";
 import { Notice, Plugin, addIcon } from "obsidian";
 import { describeError, verifyOrigin } from "./api";
 import { pendingIcon, pendingIconSvg } from "./brand";
 import { EmbedPicker, PendingEmbed } from "./embed";
 import { markdownReference, parseReference } from "./references";
-import { defaultSettings, PendingSettings, type ConnectionSettings } from "./settings";
+import { defaultSettings, PendingSettings, type ConnectionSettings, type PluginSettings } from "./settings";
 import { PendingStore } from "./store";
 import { openPendingSidebar, PendingView, pendingViewType } from "./workspace";
 
@@ -12,21 +13,25 @@ export default class PendingPlugin extends Plugin {
   private readonly store = new PendingStore();
 
   async onload(): Promise<void> {
-    const data: Partial<ConnectionSettings> | null = await this.loadData();
+    const data: Partial<PluginSettings> | null = await this.loadData();
     try {
       this.settings = {
+        ...readAppearance(data),
         origin: verifyOrigin(data?.origin ?? defaultSettings.origin),
         secretId: typeof data?.secretId === "string" ? data.secretId : "",
       };
       this.configureStore();
     } catch {
-      this.settings = defaultSettings;
+      this.settings = { ...defaultSettings, ...readAppearance(data) };
     }
+    this.store.appearance.update(this.settings);
     addIcon(pendingIcon, pendingIconSvg);
     this.registerView(pendingViewType, (leaf) => new PendingView(leaf, this.store));
     this.addSettingTab(new PendingSettings(this.app, this));
     const open = () => { void this.openWorkspace().catch((error: unknown) => new Notice(describeError(error))); };
-    this.addRibbonIcon(pendingIcon, "Open Pending", open).addClass("pending-brand");
+    const ribbon = this.addRibbonIcon(pendingIcon, "Open Pending", open);
+    ribbon.addClass("pending-brand");
+    this.register(this.store.appearance.bind(ribbon, "workspace"));
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
     this.addCommand({
       id: "open-sidebar", name: "Open Pending in right sidebar",
@@ -63,9 +68,25 @@ export default class PendingPlugin extends Plugin {
     this.app.workspace.detachLeavesOfType(pendingViewType);
   }
 
+  private saving = Promise.resolve();
+
+  private saveSettings(change: Partial<PluginSettings>): Promise<void> {
+    const save = this.saving.then(async () => {
+      const next = { ...this.settings, ...change };
+      await this.saveData(next);
+      this.settings = next;
+      this.store.appearance.update(next);
+    });
+    this.saving = save.catch(() => {});
+    return save;
+  }
+
+  saveAppearance(key: Surface, theme: Theme): Promise<void> {
+    return this.saveSettings({ [key]: theme });
+  }
+
   async saveConnection(settings: ConnectionSettings): Promise<void> {
-    await this.saveData(settings);
-    this.settings = settings;
+    await this.saveSettings(settings);
     this.configureStore();
   }
 
