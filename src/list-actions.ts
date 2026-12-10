@@ -30,3 +30,27 @@ export function changeStage(task: Task, stage: Stage, stages: Stage[]): Mutation
   });
   return commands;
 }
+
+export function treePlacement(snapshot: Snapshot, source: Container, target: Container, fraction: number,
+  roots: Set<string>) {
+  const editable = (row: Container) => !row.is_scratch && canWrite(snapshot, row) && row.space_id === source.space_id;
+  if (!editable(source) || roots.has(source.id) || !editable(target)) return;
+  const records = new Map(snapshot.containers.map((row) => [row.id, row]));
+  const seen = new Set([source.id]);
+  let ancestor: Container | undefined = target;
+  while (ancestor) {
+    if (seen.has(ancestor.id)) return;
+    seen.add(ancestor.id);
+    ancestor = records.get(ancestor.parent_id ?? "");
+  }
+  const root = roots.has(target.id);
+  const inside = root || (target.container_type === "folder" && fraction > .25 && fraction < .75);
+  const parent = inside ? target : records.get(target.parent_id ?? "");
+  if (!parent || !editable(parent) || (parent.container_type !== "folder" && !roots.has(parent.id))) return;
+  const position = inside ? "inside" : fraction < .5 ? "before" : "after";
+  const patch: Mutation["patch"] = { parent_id: parent.id };
+  if (!inside) patch[position + "_id"] = target.id;
+  const command: Mutation = { type: "container.move", entity_id: source.id, space_id: source.space_id,
+    base_version: source.version, expected_fields: {}, patch };
+  return { position, label: root ? "Move to top level" : "Move " + position + " " + target.name, command };
+}

@@ -963,10 +963,10 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 }
 .pending-artwork > :is(img, svg) { width: 100%; height: 100%; margin: 0; }
 .pending-artwork-option .pending-artwork { font-size: 19px; }
-.pending-workspace .pending-drop-target {
+.pending-workspace .pending-tree [data-pending-drop="inside"], .pending-workspace .pending-lane[data-pending-drop="inside"] {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
-  background: var(--background-modifier-active-hover);
+  background: color-mix(in srgb, var(--interactive-accent) 32%, var(--background-primary));
 }
 .pending-task-row.is-dragging { opacity: 0.45; }
 .pending-task-row.is-movable .pending-task-name { cursor: grab; user-select: none; }
@@ -1099,3 +1099,71 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-thread article { padding-block: 6px; }
 .pending-thread p { white-space: pre-wrap; margin-block: 4px; }
 .pending-editor-appearance > a.pending-editor-action { display: inline-flex; align-items: center; gap: 6px; margin-block: 6px; }
+
+.pending-tree .pending-tree-row[data-pending-drop="before"] { box-shadow: inset 0 3px var(--interactive-accent); }
+.pending-tree .pending-tree-row[data-pending-drop="after"] { box-shadow: inset 0 -3px var(--interactive-accent); }
+.pending-tree .pending-tree-row.is-movable { cursor: grab; user-select: none; }
+.pending-tree .pending-tree-row.is-dragging { opacity: .5; }
+.pending-tree-dragging .pending-list-section.pending-tree-zone {
+  color: var(--text-accent);
+  border-radius: var(--radius-s);
+  outline: 1px dashed var(--interactive-accent);
+}
+.pending-tree-dragging .pending-list-section.pending-tree-zone > span { font-size: 0; }
+.pending-tree-dragging .pending-list-section.pending-tree-zone > span::after { content: "Top level"; font-size: var(--font-ui-small); }
+.pending-drag-preview > * { display: block; text-overflow: ellipsis; overflow: hidden; }
+.pending-drag-preview > span { font-size: var(--font-ui-smaller); color: var(--text-accent); }
+.pending-search-bar .pending-search { flex: 0 1 180px; min-width: 120px; margin-inline-end: auto; }
+.pending-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.pending-view-toggle button.pending-icon-button {
+  gap: 5px;
+  border-radius: var(--radius-s);
+  padding: 5px 8px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.pending-view-toggle button[aria-pressed="true"] {
+  background: var(--background-primary);
+  color: var(--text-accent);
+  box-shadow: var(--shadow-s);
+}
+.pending-group-heading, .pending-group-heading button.pending-group-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 5px;
+}
+.pending-group-heading { border-bottom: 1px solid var(--divider-color); }
+.pending-group-heading button.pending-group-link {
+  flex: 1;
+  justify-content: start;
+  white-space: normal;
+  height: auto;
+  text-align: start;
+  padding-inline: 3px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  box-shadow: none;
+  font-weight: var(--font-semibold);
+}
+.pending-group-heading button.pending-group-link:hover { color: var(--text-accent); }
+.pending-folder-body { margin-inline-start: 14px; border-inline-start: 1px solid var(--divider-color); padding-inline-start: 5px; }
+.pending-folder-body .pending-status { padding: 6px 10px; margin: 0; font-size: var(--font-ui-small); }
+.pending-results h3.pending-group-name { font-size: var(--font-ui-medium); margin: 12px 8px 4px; }
+@container tasklist (width < 760px) {
+  .pending-view-toggle button.pending-icon-button span { display: none; }
+  .pending-view-toggle button.pending-icon-button { padding-inline: 6px; }
+  .pending-search-bar .pending-search { flex-basis: 140px; }
+}
+@container tasklist (width < 470px) {
+  .pending-search-bar .pending-search { flex-basis: calc(100% - 165px); }
+  .pending-view-toggle { order: -1; }
+  .pending-search-bar { row-gap: 5px; }
+}

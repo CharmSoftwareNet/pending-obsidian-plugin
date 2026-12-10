@@ -1,4 +1,4 @@
-import type { Snapshot } from "./api";
+import type { Container, Snapshot } from "./api";
 
 export function ordered<T extends { order: number | string; id: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => {
@@ -22,4 +22,24 @@ export function workspaceNavigation(snapshot: Pick<Snapshot, "containers" | "tas
       ? { ...container, parent_id: null }
       : container));
   return { containers, workspaceRoots, listsWithTasks };
+}
+
+export function folderContents(containers: Container[], folder: Container) {
+  const children = new Map<string, Container[]>();
+  for (const item of containers) {
+    if (!item.parent_id) continue;
+    const group = children.get(item.parent_id) ?? [];
+    group.push(item);
+    children.set(item.parent_id, group);
+  }
+  const result: { item: Container; depth: number }[] = [];
+  const seen = new Set<string>();
+  const visit = (item: Container, depth: number) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    result.push({ item, depth });
+    for (const child of ordered(children.get(item.id) ?? [])) visit(child, depth + 1);
+  };
+  visit(folder, 0);
+  return result;
 }

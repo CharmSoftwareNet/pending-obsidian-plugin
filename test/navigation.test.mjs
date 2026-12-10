@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   format: "esm",
   write: false,
 });
-const { workspaceNavigation } = await import(
+const { workspaceNavigation, folderContents } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 );
 
@@ -46,4 +46,13 @@ test("preserves standalone lists and folders returned by narrowly scoped keys", 
 
   assert.deepEqual(result.containers, [namedWorkspace, scopedFolder, nestedList]);
   assert.equal(result.workspaceRoots.size, 0);
+});
+
+test("folder scope preserves nested order, empty folders and excludes other branches", () => {
+  const child = { ...folder, id: "child", parent_id: folder.id };
+  const sub = { ...nestedList, id: "sub", parent_id: child.id };
+  const empty = { ...child, id: "empty", order: 5 };
+  const rows = folderContents([scratch, nestedList, empty, child, sub, folder], folder);
+  assert.deepEqual(rows.map(({ item, depth }) => [item.id, depth]),
+    [["folder", 0], ["child", 1], ["sub", 2], ["empty", 1], ["nested", 1]]);
 });

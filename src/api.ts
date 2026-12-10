@@ -97,6 +97,7 @@ export interface Task extends RecordBase {
   notifications?: TaskNotifications | null;
   scheduled?: Schedule | null;
   scheduled_timezone?: string;
+  scheduled_instant?: string | null;
   recurrence: (Partial<RepeatDefinition> & { phrase?: string | null }) | null;
   turn_taking?: boolean;
 }
@@ -119,7 +120,7 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Fields = Record<string, Json>;
 export interface Mutation {
   type: "task.create" | "task.update" | "task.complete" | "task.reopen" | "task.stage"
-    | "task.move" | "task.schedule" | "task.delete" | "container.update" | "container.create";
+    | "task.move" | "task.schedule" | "task.delete" | "container.update" | "container.create" | "container.move";
   entity_id?: string;
   space_id: string;
   base_version: number | null;

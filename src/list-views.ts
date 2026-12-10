@@ -1,22 +1,31 @@
 import { App } from "obsidian";
-import { canWrite, type Container, type Snapshot, type Task } from "./api";
+import { type Container, type Snapshot, type Task } from "./api";
 import { monthGrid } from "./calendar";
 import { dropTarget } from "./drag";
 import { changeStage } from "./list-actions";
 import type { PendingStore } from "./store";
 import { permittedStages } from "./task-edit";
-import { taskFilters, type TaskFilter } from "./task-filters";
-import { renderTask, type RowOptions } from "./ui";
+import { localDay, shiftDay, upcomingGroups, type TaskFilter } from "./task-filters";
+import { iconButton, renderTask, renderTaskTree, type RowOptions } from "./ui";
 
 export const layouts = {
-  list: ["List", "list"], kanban: ["Kanban", "columns-3"], grid: ["Grid", "layout-grid"], calendar: ["Calendar", "calendar-days"],
+  list: ["List", "list"], kanban: ["Board", "columns-3"], calendar: ["Calendar", "calendar-days"], grid: ["Grid", "layout-grid"],
 } as const;
 export type Layout = keyof typeof layouts;
 
-export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, list: Container, tasks: Task[],
+export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, view: string, list: Container | undefined, tasks: Task[],
   filter: TaskFilter, snapshot: Snapshot, store: PendingStore, app: App, options: RowOptions,
-  month: string, go: (date: string) => void, add: (date: string) => void, checkEdit: (task: Task) => void): void {
-  const visible = tasks.filter((task) => filter === "all" || (task.stage_category === "done") === (filter === "completed"));
+  month: string, go: (date: string) => void, add: ((date: string) => void) | undefined, checkEdit: (task: Task) => void): void {
+  let visible = tasks.filter((task) => filter === "all" || (task.stage_category === "done") === (filter === "completed"));
+  const today = localDay();
+  if (layout === "calendar" && (view === "today" || view === "upcoming")) {
+    const past = visible.filter((task) => task.scheduled!.date < today);
+    if (past.length) {
+      host.createEl("h3", { cls: "pending-group-name", text: "Overdue" });
+      renderTaskTree(host, past, "all", snapshot, store, app, options);
+    }
+    visible = visible.filter((task) => task.scheduled!.date >= today);
+  }
   const card = (parent: HTMLElement, task: Task) => {
     const box = parent.createDiv({ cls: "pending-card" });
     renderTask(box, task, snapshot, store, app, options);
@@ -26,30 +35,57 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
     const grid = host.createDiv({ cls: "pending-card-grid" });
     for (const task of visible) card(grid, task);
   } else if (layout === "kanban") {
-    const board = host.createDiv({ cls: "pending-board" });
-    const stages = permittedStages(snapshot.capabilities.stages, list.workflow_id, null);
-    const groups = new Map(stages.map((stage) => [stage.id, [] as Task[]]));
-    for (const task of visible) {
-      const key = task.stage_id && groups.has(task.stage_id) ? task.stage_id
-        : stages.find((stage) => stage.category === task.stage_category)?.id ?? task.stage_category;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(task);
+    const start = month < today ? today : month;
+    if (view === "upcoming") {
+      const nav = host.createDiv({ cls: "pending-month-header" });
+      const format = (date: string) => new Date(date + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      nav.createEl("strong", { text: format(start) + " – " + format(shiftDay(start, 7)) });
+      iconButton(nav, "chevron-left", "Previous week", () => go(shiftDay(start, -7))).disabled = start === today;
+      iconButton(nav, "calendar-check", "Today", () => go(today));
+      iconButton(nav, "chevron-right", "Next week", () => go(shiftDay(start, 7)));
     }
-    for (const [id, items] of groups) {
-      const stage = stages.find((item) => item.id === id);
+    const board = host.createDiv({ cls: "pending-board" });
+    const lane = (name: string, items: Task[]) => {
       const column = board.createDiv({ cls: "pending-lane" });
-      const label = stage?.name ?? ({ open: "Incomplete", pending: "Pending", done: "Completed" }[id] ?? "Other");
       const title = column.createDiv({ cls: "pending-lane-title" });
-      title.createEl("strong", { text: label });
+      title.createEl("strong", { text: name });
       title.createSpan({ text: String(items.length) });
-      if (stage && canWrite(snapshot, list)) dropTarget(column, store, async (task) => {
-        if (task.container_id !== list.id || task.stage_id === id) return;
-        checkEdit(task);
-        await store.mutate(changeStage(task, stage, stages));
-      });
       for (const task of items) card(column, task);
-      if (stage && filter !== "all" && (stage.category === "done") !== (filter === "completed"))
-        column.createDiv({ cls: "pending-status", text: "Hidden by " + taskFilters[filter].label + " filter" });
+      return column;
+    };
+    if (view === "upcoming") {
+      for (const group of upcomingGroups(visible, today, start)) {
+        const column = lane(group.name, group.tasks);
+        const date = group.date;
+        if (!date) continue;
+        dropTarget(column, store, async (task) => {
+          checkEdit(task);
+          await store.mutate({ type: "task.schedule", entity_id: task.id, space_id: task.space_id,
+            base_version: task.version, expected_fields: {}, patch: { occurrence_id: task.occurrence_id,
+              scheduled: { ...task.scheduled!, date } } });
+        }, "Schedule for " + group.name, (task) => !!task.scheduled && task.scheduled.date !== date && !task.turn_taking);
+      }
+      return;
+    }
+    const stages = permittedStages(snapshot.capabilities.stages, list?.workflow_id, null);
+    const columns = stages.length ? stages : [
+      { id: "open", name: "Incomplete" }, { id: "pending", name: "Pending" }, { id: "done", name: "Complete" },
+    ];
+    for (const { id, name } of columns) {
+      const matches = (task: Task) => stages.length ? task.stage_id === id ||
+        (!stages.some((s) => s.id === task.stage_id) && task.stage_category === stages.find((s) => s.id === id)?.category)
+        : task.stage_category === id;
+      const column = lane(name, visible.filter(matches));
+      const resolve = (task: Task) => {
+        const choices = permittedStages(snapshot.capabilities.stages, task.workflow_id, task);
+        const stage = choices.find((item) => stages.length ? item.id === id : item.category === id);
+        return { choices, stage };
+      };
+      dropTarget(column, store, async (task) => {
+        checkEdit(task);
+        const { stage, choices } = resolve(task);
+        if (stage) await store.mutate(changeStage(task, stage, choices));
+      }, "Move to " + name, (task) => !matches(task) && tasks.includes(task) && !!resolve(task).stage);
     }
   } else {
     const days = new Map<string, Task[]>();
@@ -62,7 +98,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
     const agenda = host.createDiv({ cls: "pending-agenda" });
     monthGrid(calendar, month, go, (cell, date) => {
       const number = String(Number(date.slice(-2)));
-      if (canWrite(snapshot, list)) {
+      if (add) {
         const day = cell.createEl("button", { cls: "pending-add-day", text: number,
           attr: { type: "button", title: "Add task on " + date, "aria-label": "Add task on " + date } });
         day.onclick = () => add(date);

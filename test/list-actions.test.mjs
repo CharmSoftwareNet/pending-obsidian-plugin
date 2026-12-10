@@ -84,3 +84,16 @@ test("comment pages keep only the opened task's live discussion in chronological
   assert.equal(paths.length, 2);
   assert.ok(paths[1].endsWith("/comments?cursor=page%2F2"));
 });
+
+test("explorer uses edge insertion, folder centers and the real root", () => {
+  const place = (source, target, y) => mod.exports.treePlacement(snapshot, source, target, y, new Set([root.id]));
+  assert.deepEqual(place(list, folder, .1).command.patch, { parent_id: root.id, before_id: folder.id });
+  assert.deepEqual(place(list, folder, .9).command.patch, { parent_id: root.id, after_id: folder.id });
+  assert.deepEqual(place(list, folder, .5).command.patch, { parent_id: folder.id });
+  assert.deepEqual(place(folder, root, .5).command.patch, { parent_id: root.id });
+  assert.equal(place(folder, { ...list, parent_id: folder.id }, .1), undefined);
+  assert.equal(place(folder, folder, .5), undefined);
+  assert.equal(place({ ...list, is_scratch: true }, folder, .5), undefined);
+  assert.equal(place(list, { ...folder, effective_role: "viewer" }, .5), undefined);
+  assert.equal(place(list, { ...folder, space_id: "other" }, .5), undefined);
+});

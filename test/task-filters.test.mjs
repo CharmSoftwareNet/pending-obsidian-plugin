@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   format: "esm",
   write: false,
 });
-const { groupVisibleTasks, readTaskFilter, tasksForView, localDay } = await import(
+const { groupVisibleTasks, readTaskFilter, tasksForView, localDay, smartViews, upcomingGroups } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 );
 
@@ -42,14 +42,13 @@ const scheduled = [
   { ...open, id: "undated", title: "Plan", description: "Meeting agenda" },
 ];
 const view = (id, search = "", sort = "manual") => tasksForView(
-  scheduled, id, "me", localDay(new Date(2026, 11, 8, 23, 59)), search, sort, new Map([["a", "Personal / Bills"]]),
+  scheduled, id, localDay(new Date(2026, 11, 8, 23, 59)), search, sort, new Map([["a", "Personal / Bills"]]),
 ).map((task) => task.id);
 
-test("smart views use local days and omit completed tasks from overdue", () => {
-  assert.deepEqual(view("today"), ["due"]);
-  assert.deepEqual(view("upcoming"), ["later"]);
-  assert.deepEqual(view("overdue"), ["late"]);
-  assert.deepEqual(view("assigned"), ["due"]);
+test("Today and Upcoming include overdue work without extra navigation items", () => {
+  assert.deepEqual(Object.keys(smartViews), ["all", "today", "upcoming"]);
+  assert.deepEqual(view("today"), ["due", "late"]);
+  assert.deepEqual(view("upcoming"), ["later", "due", "late"]);
   assert.deepEqual(view("a"), ["late"]);
 });
 
@@ -57,7 +56,7 @@ test("search includes tags, descriptions and list paths within the chosen view",
   assert.deepEqual(view("all", " editorial "), ["later"]);
   assert.deepEqual(view("all", "AGENDA"), ["undated"]);
   assert.deepEqual(view("all", "bills"), ["late"]);
-  assert.deepEqual(view("today", "bills"), []);
+  assert.deepEqual(view("today", "bills"), ["late"]);
 });
 
 test("sorting preserves manual order on ties and puts undated tasks last", () => {
@@ -65,4 +64,15 @@ test("sorting preserves manual order on ties and puts undated tasks last", () =>
   assert.deepEqual(view("all", "", "priority"), ["late", "due", "later", "finished", "undated"]);
   assert.deepEqual(view("all", "", "title"), ["finished", "late", "undated", "due", "later"]);
   assert.equal(scheduled[0].id, "later");
+});
+
+test("Upcoming uses eight local dates, past-due work, and a later column", () => {
+  const tasks = [...scheduled, { ...open, id: "future", scheduled: { date: "2026-12-16" } }];
+  const lanes = upcomingGroups(tasks, "2026-12-08", "2026-12-08");
+  assert.equal(lanes.length, 10);
+  assert.deepEqual(lanes[0].tasks.map(t => t.id), ["late"]);
+  assert.equal(lanes[1].tasks[0].id, "due");
+  assert.equal(lanes[2].tasks[0].id, "later");
+  assert.equal(lanes[8].date, "2026-12-15");
+  assert.equal(lanes[9].tasks[0].id, "future");
 });
