@@ -40,6 +40,7 @@ export class ContainerDialog extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("pending-dialog");
     const kind = this.create?.kind ?? "list";
     const label = kind === "folder" ? "Folder name" : "List name";
     this.setTitle(this.create ? "New " + kind + " in " + this.list.name : "Rename list");
@@ -162,6 +163,9 @@ export function renderTask(
     ? body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } })
     : body.createSpan({ cls: "pending-task-name" });
   title.createSpan({ text: task.title });
+  if (task.description && parent.closest(".pending-task-list")) {
+    title.createSpan({ cls: "pending-task-snippet", text: task.description });
+  }
   if (done) title.addClass("is-done");
   title.addEventListener("click", open);
   const metadata = title.createSpan({ cls: "pending-metadata" });

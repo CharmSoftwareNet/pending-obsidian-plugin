@@ -27,6 +27,7 @@ class EarlyCompletion extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("pending-dialog");
     this.setTitle("Complete this occurrence early?");
     const date = displayDay(this.day);
     this.contentEl.createEl("p", { text: "This completes the " + date + " occurrence of “" + this.task.title + "”." });
