@@ -1,3 +1,4 @@
+import { pendingIcon } from "./brand";
 import { QuickAdd } from "./quick-add";
 import { artwork } from "./artwork";
 import { draggable } from "./drag";
@@ -22,6 +23,12 @@ export function iconButton(parent: HTMLElement, icon: string, label: string, act
 }
 
 export function status(parent: HTMLElement, store: PendingStore): void {
+  if (!store.error && store.loading && !store.snapshot) {
+    const loading = parent.createDiv({ cls: "pending-startup", attr: { role: "status" } });
+    setIcon(loading.createSpan({ cls: "pending-brand", attr: { "aria-hidden": "true" } }), pendingIcon);
+    loading.createEl("p", { text: "Opening Pending…" });
+    return;
+  }
   const message = store.error
     || (store.loading ? "Loading Pending…" : "Add a Pending API key in Settings → Pending.");
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });

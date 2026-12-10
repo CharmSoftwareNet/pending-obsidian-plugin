@@ -1,7 +1,8 @@
 import { inheritAppearance } from "./appearance";
 import { App, Modal, setIcon } from "obsidian";
-import { monthDays, shiftMonth } from "./month";
-import { localDay } from "./task-filters";
+import type { Period } from "./view-options";
+import { periodDays, shiftMonth } from "./month";
+import { localDay, shiftDay } from "./task-filters";
 
 function tool(host: HTMLElement, icon: string, label: string, click: () => void, text = ""): HTMLButtonElement {
   const button = host.createEl("button", { cls: text ? "pending-calendar-label" : "clickable-icon pending-icon-button",
@@ -13,20 +14,28 @@ function tool(host: HTMLElement, icon: string, label: string, click: () => void,
 }
 
 export function monthGrid(host: HTMLElement, month: string, go: (month: string) => void,
-  fill: (cell: HTMLElement, date: string) => void, picker = false): void {
+  fill: (cell: HTMLElement, date: string) => void, picker = false, period: Period = "month"): void {
   const header = host.createDiv({ cls: "pending-month-header" });
-  const start = new Date(month + "T12:00:00");
-  header.createEl("strong", { text: start.toLocaleDateString(undefined, { month: "long", year: "numeric" }) });
-  tool(header, "chevron-left", "Previous month", () => go(shiftMonth(month, -1)));
+  const dates = periodDays(month, period);
+  const span = period === "month" ? 7 : dates.length;
+  const format = (iso: string, showDay: boolean) => new Date(iso + "T12:00:00").toLocaleDateString(undefined,
+    { month: showDay ? "short" : "long", day: showDay ? "numeric" : undefined, year: "numeric" });
+  const label = period === "month" ? format(month, false) : format(dates[0], true) +
+    (span > 1 ? " – " + format(dates[span - 1], true) : "");
+  header.createEl("strong", { text: label });
+  const move = (step: number) => go(period === "month" ? shiftMonth(month, step) : shiftDay(month, step * span));
+  const unit = period === "three-days" ? "3 days" : period;
+  tool(header, "chevron-left", "Previous " + unit, () => move(-1));
   if (!picker) tool(header, "calendar-check", "Go to today", () => go(localDay()), "Today");
-  tool(header, "chevron-right", "Next month", () => go(shiftMonth(month, 1)));
+  tool(header, "chevron-right", "Next " + unit, () => move(1));
   const grid = host.createDiv({ cls: "pending-month" });
+  grid.dataset.period = period;
   const today = localDay();
-  for (let i = 0; i < 7; i++) grid.createSpan({ text: new Date(2024, 0, 7 + i).toLocaleDateString(undefined,
+  for (const iso of dates.slice(0, span)) grid.createSpan({ text: new Date(iso + "T12:00:00").toLocaleDateString(undefined,
     { weekday: "short" }) });
-  for (const date of monthDays(month)) {
+  for (const date of dates) {
     const cell = grid.createDiv({ cls: "pending-day" });
-    cell.toggleClass("is-outside", date.slice(0, 7) !== month.slice(0, 7));
+    cell.toggleClass("is-outside", period === "month" && date.slice(0, 7) !== month.slice(0, 7));
     cell.toggleClass("is-today", date === today);
     fill(cell, date);
   }
