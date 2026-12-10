@@ -34,8 +34,6 @@ export const smartViews = {
   all: { label: "All tasks", icon: "list-checks" },
   today: { label: "Today", icon: "calendar-check" },
   upcoming: { label: "Upcoming", icon: "calendar-days" },
-  overdue: { label: "Overdue", icon: "calendar-clock" },
-  assigned: { label: "Assigned to me", icon: "user-round" },
 } as const;
 
 export type SmartView = keyof typeof smartViews;
@@ -49,7 +47,7 @@ export function localDay(date = new Date()): string {
     String(date.getDate()).padStart(2, "0")].join("-");
 }
 
-export function tasksForView(tasks: Task[], view: string, actor: string | undefined, today: string,
+export function tasksForView(tasks: Task[], view: string, today: string,
   query: string, sort: TaskSort, names: Map<string, string>): Task[] {
   const search = query.trim().toLocaleLowerCase();
   const matching = tasks.filter((task) => {
@@ -58,10 +56,8 @@ export function tasksForView(tasks: Task[], view: string, actor: string | undefi
       ...(task.labels ?? []).map((tag) => tag.name)].some((value) => value?.toLocaleLowerCase().includes(search))) return false;
     switch (view) {
       case "all": return true;
-      case "assigned": return !!actor && task.assignee_id === actor;
-      case "today": return date === today;
-      case "upcoming": return !!date && date > today;
-      case "overdue": return !!date && date < today && task.stage_category !== "done";
+      case "today": return date === today || (!!date && date < today && task.stage_category !== "done");
+      case "upcoming": return !!date && (date >= today || task.stage_category !== "done");
       default: return task.container_id === view;
     }
   });
@@ -73,4 +69,33 @@ export function tasksForView(tasks: Task[], view: string, actor: string | undefi
     return a.scheduled.date.localeCompare(b.scheduled.date)
       || (a.scheduled.time ?? "").localeCompare(b.scheduled.time ?? "");
   });
+}
+
+export function shiftDay(day: string, delta: number): string {
+  const date = new Date(day + "T12:00:00");
+  date.setDate(date.getDate() + delta);
+  return localDay(date);
+}
+
+export function upcomingGroups(tasks: Task[], today: string, start: string) {
+  const first = start < today ? today : start;
+  const groups: { name: string; date?: string; tasks: Task[] }[] = [];
+  const past = tasks.filter((task) => task.scheduled && task.scheduled.date < today && task.stage_category !== "done");
+  const ongoing = past.filter((task) => task.scheduled_instant &&
+    Date.parse(task.scheduled_instant) + (task.scheduled?.duration_minutes ?? 0) * 60000 > Date.now());
+  if (ongoing.length) groups.push({ name: "In progress", tasks: ongoing });
+  groups.push({ name: "Overdue", tasks: past.filter((task) => !ongoing.includes(task)) });
+  const earlier = tasks.filter((task) => task.scheduled && task.scheduled.date >= today && task.scheduled.date < first);
+  if (earlier.length) groups.push({ name: "Earlier", tasks: earlier });
+  for (let i = 0; i < 8; i++) {
+    const date = shiftDay(first, i);
+    const day = new Date(date + "T12:00:00");
+    const relative = date === today ? "Today" : date === shiftDay(today, 1) ? "Tomorrow"
+      : day.toLocaleDateString(undefined, { weekday: "long" });
+    const name = day.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " - " + relative;
+    groups.push({ name, date, tasks: tasks.filter((task) => task.scheduled?.date === date) });
+  }
+  const end = shiftDay(first, 7);
+  groups.push({ name: "Later", tasks: tasks.filter((task) => task.scheduled && task.scheduled.date > end) });
+  return groups;
 }

@@ -18,8 +18,32 @@ export class PendingStore {
     return origin ? `${origin}/app/tasks/${encodeURIComponent(id)}/` : "";
   }
 
+  async comments(id: string) {
+    const api = this.api;
+    if (!api) throw new Error("Reconnect to Pending to read comments.");
+    const comments = await api.comments(id);
+    if (api !== this.api || !this.snapshot?.tasks.some((task) => task.id === id))
+      throw new Error("Reopen the task to check access.");
+    return comments;
+  }
+
+  private catalog?: Promise<TaskIcon[]>;
+
   taskIcons(): Promise<TaskIcon[]> {
-    return this.api?.taskIcons() ?? Promise.resolve([]);
+    if (!this.api) return Promise.resolve([]);
+    if (!this.catalog) {
+      const api = this.api;
+      this.catalog = api.taskIcons().catch(() => []).then((icons) => {
+        if (!icons.length && this.api === api) this.catalog = undefined;
+        return icons;
+      });
+    }
+    return this.catalog;
+  }
+
+  artworkUrl(asset: string): string | null {
+    if (!this.api || !/^[a-z]+-icons\/[a-z0-9_-]+\.svg$/i.test(asset)) return null;
+    return this.connection.split("\n", 1)[0] + "/static/pending/" + asset;
   }
 
   get loading(): boolean {
@@ -30,6 +54,7 @@ export class PendingStore {
     const connection = token ? `${origin}\n${token}` : "";
     if (connection === this.connection) return;
     this.connection = connection;
+    this.catalog = undefined;
     this.api = token ? new PendingApi(origin, token) : null;
     this.snapshot = null;
     this.error = "";

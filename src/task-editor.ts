@@ -1,3 +1,5 @@
+import { attachPicker } from "./calendar";
+import { artwork, IconPicker } from "./artwork";
 import { App, Modal, Notice, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, type Container, type IconMode, type RepeatDefinition, type RepeatUnit, type Schedule, type Snapshot, type Task, type TaskLabel, type TaskNotifications } from "./api";
 import { ordered, workspaceNavigation } from "./navigation";
@@ -119,6 +121,14 @@ export class TaskForm {
     form.addEventListener("change", () => { this.dirty = true; });
     const scroll = form.createDiv({ cls: "pending-editor-scroll" });
     const fields = scroll.createEl("fieldset", { cls: "pending-editor-fields" });
+    const section = (name: string, icon: string, open = false) => {
+      const panel = fields.createEl("details", { cls: "pending-editor-appearance" });
+      panel.open = open;
+      const summary = panel.createEl("summary");
+      glyph(summary, icon);
+      summary.createSpan({ text: name });
+      return panel;
+    };
     const taskFields = fields.createEl("section");
     const titleField = setting(taskFields, "text-cursor-input", "Title").setClass("pending-editor-stacked");
     const title = input(titleField, "Title", "text", task?.title);
@@ -132,8 +142,7 @@ export class TaskForm {
       ["0", "None", "minus"], ["1", "Low"], ["2", "Medium"], ["3", "High"],
     ], String(task?.priority ?? 0));
     const status = select(setting(taskFields, "circle-check", "Status"), "Status", [], "");
-    const organize = fields.createEl("section");
-    new Setting(organize).setName("Organization").setHeading();
+    const subtasks = section("Subtasks", "list-tree");
     const tree = workspaceNavigation(snapshot);
     const byId = new Map(tree.containers.map((item) => [item.id, item]));
     const locations = tree.containers.filter((item) => item.container_type === "list"
@@ -142,13 +151,13 @@ export class TaskForm {
       && canWrite(snapshot, item)
       && (!task || item.workflow_id === task.workflow_id));
     if (list && !locations.some((location) => list.id === location.id)) locations.unshift(list);
-    const locationField = setting(organize, "list", "List");
+    const locationField = setting(taskFields, "list", "List");
     if (task) locationField.setDesc("Move within this Space and workflow. Use Pending for other destinations.");
     const location = select(locationField, "List",
       locations.length ? locations.map((item) => [item.id, pathName(item, byId)]) : [["", "Current list"]],
       list?.id ?? "");
     location.disabled = !list;
-    const parentPicker = select(setting(organize, "git-branch", "Parent task"), "Parent task", [], "");
+    const parentPicker = select(setting(subtasks, "git-branch", "Parent task"), "Parent task", [], "");
     parentPicker.disabled = !list;
     const blocked = new Set(task ? [task.id] : []);
     const descendants = new Map<string, string[]>();
@@ -190,14 +199,13 @@ export class TaskForm {
     const people: [string, string][] = [["", "Unassigned"]];
     if (actorId) people.push([actorId, "Me"]);
     if (task?.assignee_id && task.assignee_id !== actorId) people.push([task.assignee_id, task.assignee_display ?? "Current assignee"]);
-    const assigneeField = setting(organize, "user-round", "Assignee")
+    const assigneeField = setting(taskFields, "user-round", "Assignee")
       .setDesc("Assign to yourself or clear the assignment. Choose other members in Pending.");
     const assignee = select(assigneeField, "Assignee", people, task?.assignee_id ?? this.target.assigneeId ?? "");
     assignee.disabled = !!task?.turn_taking;
-    const tags = this.tags(organize, task?.space_id ?? list?.space_id);
+    const tags = this.tags(taskFields, task?.space_id ?? list?.space_id);
 
-    const scheduleFields = fields.createEl("section");
-    new Setting(scheduleFields).setName("Schedule").setHeading();
+    const scheduleFields = taskFields;
     const date = input(setting(scheduleFields, "calendar", "Scheduled date"), "Scheduled date", "date", task?.scheduled?.date ?? this.target.date);
     const time = input(setting(scheduleFields, "clock", "Time"), "Time", "time", task?.scheduled?.time ?? "");
     time.step = "1";
@@ -207,19 +215,21 @@ export class TaskForm {
       task?.scheduled?.duration_minutes?.toString());
     duration.min = "1";
     duration.max = "10080";
+    const recurring = section("Recurring task", "repeat", !!task?.recurrence);
+    fields.append(subtasks);
     const repeatOptions: [string, string][] = [[
       "keep",
       task?.recurrence ? "Keep current repeat" : "Does not repeat",
     ], ["replace", task?.recurrence ? "Change repeat" : "Set repeat"]];
     if (task?.recurrence) repeatOptions.push(["remove", "Turn off repeat"]);
-    const repeatSetting = setting(scheduleFields, "repeat", "Repeat");
+    const repeatSetting = setting(recurring, "repeat", "Repeat");
     if (task?.recurrence) {
       const { phrase, rule, mode, until } = task.recurrence;
       const summary = phrase || (rule ? `Every ${rule.interval} ${rule.unit}${rule.interval === 1 ? "" : "s"}` : "Repeating task");
       repeatSetting.setDesc([summary, !phrase && mode === "completion" ? "after completion" : "", until ? `through ${until}` : ""].filter(Boolean).join(" "));
     }
     const repeat = select(repeatSetting, "Repeat", repeatOptions, "keep");
-    const repeatDetails = scheduleFields.createDiv({ cls: "pending-repeat-details" });
+    const repeatDetails = recurring.createDiv({ cls: "pending-repeat-details" });
     const mode = select(setting(repeatDetails, "repeat-2", "Repeat mode"), "Repeat mode", [
       ["calendar", "Calendar schedule"], ["completion", "After completion"],
     ], task?.recurrence?.mode ?? "calendar");
@@ -248,6 +258,7 @@ export class TaskForm {
       text: "Use the task link below to schedule this item in Pending.",
       cls: "pending-editor-note",
     });
+    const pickers = [date, time, until].map((control) => attachPicker(this.app, control));
     const updateSchedule = () => {
       date.disabled = !scheduleSupported;
       time.disabled = !scheduleSupported || !date.value;
@@ -258,6 +269,7 @@ export class TaskForm {
       interval.disabled = repeatDetails.hidden;
       weekdays.settingEl.hidden = mode.value !== "calendar" || unit.value !== "week";
       until.disabled = repeatDetails.hidden || mode.value !== "calendar";
+      pickers.forEach((sync) => sync());
     };
     date.addEventListener("change", () => {
       if (!date.value) { time.value = ""; duration.value = ""; }
@@ -271,7 +283,59 @@ export class TaskForm {
     mode.addEventListener("change", updateSchedule);
     unit.addEventListener("change", updateSchedule);
     updateSchedule();
-    const reminder = this.reminder(scheduleFields, scheduleSupported);
+    if (task) {
+      const children = ordered(snapshot.tasks.filter((item) => item.parent_id === task.id));
+      const summary = subtasks.querySelector("summary")!;
+      summary.createSpan({ cls: "pending-child-count", text: String(children.length) });
+      for (const child of children) {
+        const row = subtasks.createEl("button", { cls: "pending-child", attr: { type: "button" } });
+        glyph(row, child.stage_category === "done" ? "circle-check" : "circle");
+        row.createSpan({ text: child.title });
+        row.disabled = !canWrite(snapshot, child);
+        row.onclick = () => {
+          const fresh = store.snapshot;
+          const item = fresh?.tasks.find((item) => item.id === child.id);
+          if (fresh && item && canWrite(fresh, item)) new TaskEditor(this.app, store, fresh, { task: item }).open();
+        };
+      }
+    }
+    if (task) {
+      const files = section("Attachments", "paperclip");
+      const attachments = task.attachments ?? [];
+      files.querySelector("summary")!.createSpan({ cls: "pending-child-count", text: String(attachments.length) });
+      for (const file of attachments) files.createDiv({ cls: "pending-file-name", text: file.filename });
+      if (!attachments.length) files.createEl("p", { cls: "pending-status", text: "No attachments." });
+      action(files.createEl("a", { text: "Manage attachments in Pending",
+        href: store.taskUrl(task.id), attr: { target: "_blank", rel: "noopener noreferrer" } }), "external-link");
+    }
+    const reminder = this.reminder(section("Notifications", "bell", !!task?.notifications?.reminder), scheduleSupported);
+    if (task) {
+      const comments = section("Comments", "message-square");
+      const thread = comments.createDiv({ cls: "pending-thread" });
+      let loaded = false;
+      comments.ontoggle = async () => {
+        if (!comments.open || loaded) return;
+        loaded = true;
+        thread.setAttribute("aria-busy", "true");
+        try {
+          const entries = await store.comments(task.id);
+          if (!thread.isConnected) return;
+          thread.empty();
+          if (!entries.length) thread.createEl("p", { cls: "pending-status", text: "No comments yet." });
+          for (const entry of entries) {
+            const post = thread.createEl("article");
+            post.createEl("strong", { text: entry.author_display });
+            post.createEl("time", { text: new Date(entry.created_at).toLocaleString() });
+            post.createEl("p", { text: entry.body });
+          }
+        } catch (error) {
+          thread.setText(describeError(error));
+          loaded = false;
+        } finally { thread.removeAttribute("aria-busy"); }
+      };
+      action(comments.createEl("a", { text: "Reply in Pending", href: store.taskUrl(task.id),
+        attr: { target: "_blank", rel: "noopener noreferrer" } }), "external-link");
+    }
     const appearance = this.appearance(fields);
 
     const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
@@ -279,7 +343,7 @@ export class TaskForm {
     const tools = footer.createDiv({ cls: "pending-editor-tools" });
     const commit = footer.createDiv({ cls: "pending-editor-commit" });
     const addSubtask = task && list && canWrite(snapshot, list)
-      ? tools.createEl("button", { text: "Add subtask", cls: "is-quiet", attr: { type: "button" } }) : null;
+      ? subtasks.createEl("button", { text: "Add subtask", cls: "is-quiet", attr: { type: "button" } }) : null;
     addSubtask?.addEventListener("click", () => {
       if (!task || !list || !store.snapshot) return;
       new TaskEditor(this.app, store, store.snapshot, { list, parent: task }).open();
@@ -312,6 +376,8 @@ export class TaskForm {
         "input:invalid, select:invalid, textarea:invalid",
       );
       if (invalid) {
+        const group = invalid.closest("details");
+        if (group) group.open = true;
         error.setText(invalid.validationMessage);
         invalid.focus();
         return;
@@ -409,15 +475,29 @@ export class TaskForm {
   private appearance(form: HTMLElement): () => TaskDraft["appearance"] {
     const task = this.target.task;
     const details = form.createEl("details", { cls: "pending-editor-appearance" });
-    details.createEl("summary", { text: "Appearance" });
+    const summary = details.createEl("summary");
+    glyph(summary, "palette");
+    summary.createSpan({ text: "Appearance" });
     const mode = select(setting(details, "shapes", "Task icon"), "Task icon mode", [
       ["automatic", "Automatic"], ["manual", "Choose icon"], ["none", "No icon"],
     ], task?.icon_mode ?? "automatic");
     const iconField = setting(details, "image", "Icon");
     const initialIcon = task?.icon_mode === "manual" ? task.icon ?? "" : "";
-    const iconOptions: [string, string][] = [["", "Choose an icon"]];
-    if (initialIcon) iconOptions.push([initialIcon, "Current icon"]);
-    const icon = select(iconField, "Icon", iconOptions, initialIcon);
+    let selected = initialIcon;
+    let label = selected;
+    const choose = iconField.controlEl.createEl("button", { cls: "pending-icon-choice", attr: { type: "button" } });
+    choose.onclick = async () => {
+      const icons = await this.store.taskIcons();
+      if (!icons.length) { iconField.setDesc("Couldn’t load Pending icons. Check the connection and try again."); return; }
+      if (!details.isConnected) return;
+      iconField.setDesc("");
+      new IconPicker(this.app, this.store, icons, (item) => {
+        selected = item.id;
+        label = item.label;
+        this.dirty = true;
+        render();
+      }).open();
+    };
     const colors: [string, string][] = [
       ["", "Default"], ["red", "Red"], ["orange", "Orange"], ["amber", "Amber"], ["lime", "Lime"],
       ["green", "Green"], ["teal", "Teal"], ["cyan", "Cyan"], ["blue", "Blue"], ["indigo", "Indigo"],
@@ -427,32 +507,24 @@ export class TaskForm {
       colors.push([task.icon_color, "Current color"]);
     }
     const color = select(setting(details, "palette", "Icon color"), "Icon color", colors, task?.icon_color ?? "");
-    let loadedIcons = false;
     const render = () => {
       iconField.settingEl.hidden = mode.value !== "manual";
-      if (details.open && mode.value === "manual" && !loadedIcons) {
-        loadedIcons = true;
-        void this.store.taskIcons().then((catalog) => {
-          if (!catalog.length) {
-            iconField.setDesc("Open Pending to choose an icon if the catalog is unavailable.");
-            return;
-          }
-          const current = icon.value;
-          const options: [string, string][] = catalog.map((item) => [item.id, item.label]);
-          const retained = current && !options.some(([id]) => id === current) ? [current, "Current icon"] as [string, string] : null;
-          setOptions(icon, [["", "Choose an icon"], ...(retained ? [retained] : []), ...options], current);
-        }).catch(() => {
-          iconField.setDesc("Couldn’t load the icon catalog. Try editing the icon in Pending.");
-        });
-      }
+      choose.empty();
+      artwork(choose, this.store, selected || "image", color.value);
+      choose.createSpan({ text: label || "Choose an icon" });
+      color.disabled = mode.value === "none";
     };
-    details.addEventListener("toggle", render);
+    if (selected) void this.store.taskIcons().then((icons) => {
+      label = icons.find((item) => item.id === selected)?.label ?? selected;
+      render();
+    });
     mode.addEventListener("change", render);
+    color.addEventListener("change", render);
     render();
     return () => {
       if (mode.value === (task?.icon_mode ?? "automatic")
-          && icon.value === initialIcon && color.value === (task?.icon_color ?? "")) return undefined;
-      const name = mode.value === "manual" ? icon.value : mode.value === task?.icon_mode ? task.icon ?? "" : "";
+          && selected === initialIcon && color.value === (task?.icon_color ?? "")) return undefined;
+      const name = mode.value === "manual" ? selected : mode.value === task?.icon_mode ? task.icon ?? "" : "";
       return { mode: mode.value as IconMode, icon: name, color: color.value };
     };
   }

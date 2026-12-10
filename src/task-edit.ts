@@ -128,21 +128,8 @@ export function taskEditPlan(origin: TaskEditorOrigin, draft: TaskDraft): Mutati
     add("task.update", { notifications: notificationPatch }, { notifications: previousNotifications });
   }
 
-  const firstOpen = stages.find((stage) => stage.category === "open");
-  const originalStage = task ? task.stage_id : firstOpen?.id;
-  if (draft.stageId && draft.stageId !== originalStage) {
-    const stage = stages.find((item) => item.id === draft.stageId);
-    if (!stage) throw new Error("Choose a status from this task’s workflow.");
-    const wasComplete = task?.stage_category === "done";
-    if (wasComplete || stage.category === "done") {
-      const repeating = draft.repeat === "replace" || (draft.repeat === "keep" && !!task?.recurrence);
-      if (repeating || task?.turn_taking) throw new Error("Complete or reopen this repeating task in Pending.");
-      add(wasComplete ? "task.reopen" : "task.complete", { occurrence_id: occurrenceId, cascade: false, descendants: [] });
-    }
-    if (stage.category !== "done" && (!wasComplete || stage.id !== firstOpen?.id)) {
-      add("task.stage", { stage_id: stage.id });
-    }
-  }
+  const repeating = draft.repeat === "replace" || (draft.repeat === "keep" && !!task?.recurrence);
+  planStage(task, draft.stageId, stages, occurrenceId, repeating, add);
 
   if (task && (task.container_id !== draft.containerId || task.parent_id !== draft.parentId)) {
     if (!draft.containerId) throw new Error("Choose a list for this task.");
@@ -162,4 +149,22 @@ export function permittedStages(stages: Stage[], workflow: string | null | undef
 export function deleteTask(task: Task): Mutation {
   const { entity_id, space_id, base_version } = taskCompletion(task);
   return { type: "task.delete", entity_id, space_id, base_version, expected_fields: {}, patch: {} };
+}
+
+export function planStage(task: Task | null, stageId: string | null, stages: Stage[], occurrenceId: string,
+  repeating: boolean, add: (type: Mutation["type"], patch: Mutation["patch"]) => void): void {
+  const firstOpen = stages.find((stage) => stage.category === "open");
+  const originalStage = task ? task.stage_id : firstOpen?.id;
+  if (stageId && stageId !== originalStage) {
+    const stage = stages.find((item) => item.id === stageId);
+    if (!stage) throw new Error("Choose a status from this task’s workflow.");
+    const wasComplete = task?.stage_category === "done";
+    if (wasComplete || stage.category === "done") {
+      if (repeating || task?.turn_taking) throw new Error("Complete or reopen this repeating task in Pending.");
+      add(wasComplete ? "task.reopen" : "task.complete", { occurrence_id: occurrenceId, cascade: false, descendants: [] });
+    }
+    if (stage.category !== "done" && (!wasComplete || stage.id !== firstOpen?.id)) {
+      add("task.stage", { stage_id: stage.id });
+    }
+  }
 }
