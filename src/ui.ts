@@ -2,7 +2,8 @@ import { artwork } from "./artwork";
 import { draggable } from "./drag";
 import { creation } from "./list-actions";
 import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
-import { canWrite, describeError, taskCompletion, type Container, type Snapshot, type Task } from "./api";
+import { canWrite, describeError, type Container, type Snapshot, type Task } from "./api";
+import { completionCheckbox } from "./completion";
 import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
@@ -149,22 +150,7 @@ export function renderTask(
   row.toggleClass("is-selected", options.selectedId === task.id);
   const writable = canWrite(snapshot, task);
   const done = task.stage_category === "done";
-  const completion = row.createEl("input", {
-    attr: { type: "checkbox", "aria-label": `${done ? "Reopen" : "Complete"} ${task.title}` },
-  });
-  completion.checked = done;
-  completion.disabled = !writable || Boolean(task.recurrence || task.turn_taking);
-  if (writable && completion.disabled) completion.title = "Manage recurring and turn-taking completions in Pending.";
-  completion.addEventListener("change", async () => {
-    completion.disabled = true;
-    try {
-      await store.mutate(taskCompletion(task));
-    } catch (error) {
-      completion.checked = done;
-      completion.disabled = false;
-      new Notice(describeError(error));
-    }
-  });
+  completionCheckbox(row, task, writable, store, app);
   if (writable && options.select) draggable(row, task, store);
   if (task.icon && task.icon_mode !== "none") artwork(row, store, task.icon, task.icon_color);
   const body = row.createDiv({ cls: "pending-row-body" });

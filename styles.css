@@ -365,6 +365,8 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 }
 
 .pending-embed {
+  /* Leave the top-right corner free for Obsidian's edit-block button. */
+  --pending-edit-space: max(36px, var(--size-4-10, 40px));
   padding: 8px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
@@ -373,7 +375,9 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   container: tasklist / inline-size;
 }
 
-.pending-embed-refresh { float: inline-end; }
+.pending-embed .pending-list-header { padding-inline-end: var(--pending-edit-space); }
+.pending-embed button.pending-embed-refresh { float: inline-end; margin-inline-end: var(--pending-edit-space); }
+.pending-embed .pending-list-actions { flex-wrap: wrap; }
 .pending-embed::after { display: block; clear: both; content: ""; }
 .pending-form-error:empty { display: none; }
 .pending-form-error { color: var(--text-error); }
