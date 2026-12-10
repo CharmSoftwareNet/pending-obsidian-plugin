@@ -2,7 +2,8 @@ import { artwork } from "./artwork";
 import { draggable } from "./drag";
 import { creation } from "./list-actions";
 import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
-import { canWrite, describeError, taskCompletion, type Container, type Snapshot, type Task } from "./api";
+import { canWrite, describeError, type Container, type Snapshot, type Task } from "./api";
+import { completionCheckbox } from "./completion";
 import { ordered } from "./navigation";
 import { markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
@@ -21,14 +22,14 @@ export function iconButton(parent: HTMLElement, icon: string, label: string, act
 
 export function status(parent: HTMLElement, store: PendingStore): void {
   const message = store.error
-    || (store.loading ? "Loading Pendingâ€¦" : "Add a Pending API key in Settings â†’ Pending.");
+    || (store.loading ? "Loading Pending…" : "Add a Pending API key in Settings → Pending.");
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });
 }
 
 export function copyReference(reference: Reference): void {
   void navigator.clipboard.writeText(markdownReference(reference)).then(
     () => new Notice("Pending embed copied."),
-    () => new Notice("Couldnâ€™t copy the embed. Use Pending: Insert task or list embed from the command palette."),
+    () => new Notice("Couldn’t copy the embed. Use Pending: Insert task or list embed from the command palette."),
   );
 }
 
@@ -39,6 +40,7 @@ export class ContainerDialog extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("pending-dialog");
     const kind = this.create?.kind ?? "list";
     const label = kind === "folder" ? "Folder name" : "List name";
     this.setTitle(this.create ? "New " + kind + " in " + this.list.name : "Rename list");
@@ -149,22 +151,7 @@ export function renderTask(
   row.toggleClass("is-selected", options.selectedId === task.id);
   const writable = canWrite(snapshot, task);
   const done = task.stage_category === "done";
-  const completion = row.createEl("input", {
-    attr: { type: "checkbox", "aria-label": `${done ? "Reopen" : "Complete"} ${task.title}` },
-  });
-  completion.checked = done;
-  completion.disabled = !writable || Boolean(task.recurrence || task.turn_taking);
-  if (writable && completion.disabled) completion.title = "Manage recurring and turn-taking completions in Pending.";
-  completion.addEventListener("change", async () => {
-    completion.disabled = true;
-    try {
-      await store.mutate(taskCompletion(task));
-    } catch (error) {
-      completion.checked = done;
-      completion.disabled = false;
-      new Notice(describeError(error));
-    }
-  });
+  completionCheckbox(row, task, writable, store, app);
   if (writable && options.select) draggable(row, task, store);
   if (task.icon && task.icon_mode !== "none") artwork(row, store, task.icon, task.icon_color);
   const body = row.createDiv({ cls: "pending-row-body" });
@@ -176,6 +163,9 @@ export function renderTask(
     ? body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } })
     : body.createSpan({ cls: "pending-task-name" });
   title.createSpan({ text: task.title });
+  if (task.description && parent.closest(".pending-task-list")) {
+    title.createSpan({ cls: "pending-task-snippet", text: task.description });
+  }
   if (done) title.addClass("is-done");
   title.addEventListener("click", open);
   const metadata = title.createSpan({ cls: "pending-metadata" });

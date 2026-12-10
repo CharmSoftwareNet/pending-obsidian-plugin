@@ -31,8 +31,8 @@ export function groupVisibleTasks(tasks: Task[], filter: TaskFilter): Map<string
 }
 
 export const smartViews = {
-  all: { label: "All tasks", icon: "list-checks" },
-  today: { label: "Today", icon: "calendar-check" },
+  all: { label: "All tasks", icon: "list" },
+  today: { label: "Today", icon: "clock" },
   upcoming: { label: "Upcoming", icon: "calendar-days" },
 } as const;
 

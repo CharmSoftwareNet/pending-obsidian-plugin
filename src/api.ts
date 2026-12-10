@@ -98,7 +98,8 @@ export interface Task extends RecordBase {
   scheduled?: Schedule | null;
   scheduled_timezone?: string;
   scheduled_instant?: string | null;
-  recurrence: (Partial<RepeatDefinition> & { phrase?: string | null }) | null;
+  recurrence: (Partial<RepeatDefinition> & { phrase?: string | null; timezone?: string }) | null;
+  recurrence_slot?: { date?: string } | null;
   turn_taking?: boolean;
 }
 

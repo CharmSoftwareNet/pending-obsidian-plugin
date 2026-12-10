@@ -160,7 +160,8 @@ export function planStage(task: Task | null, stageId: string | null, stages: Sta
     if (!stage) throw new Error("Choose a status from this task’s workflow.");
     const wasComplete = task?.stage_category === "done";
     if (wasComplete || stage.category === "done") {
-      if (repeating || task?.turn_taking) throw new Error("Complete or reopen this repeating task in Pending.");
+      if (task?.turn_taking) throw new Error("Manage turn-taking completions in Pending.");
+      if (repeating) throw new Error("Save the repeating task first, then use its checkbox to complete or reopen it.");
       add(wasComplete ? "task.reopen" : "task.complete", { occurrence_id: occurrenceId, cascade: false, descendants: [] });
     }
     if (stage.category !== "done" && (!wasComplete || stage.id !== firstOpen?.id)) {
