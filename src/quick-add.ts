@@ -111,10 +111,6 @@ export class QuickAdd extends Modal {
     icon(box, "list");
     const title = box.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title",
       placeholder: "That thing you need to get done", autocomplete: "off" } });
-    const cancel = entry.createEl("button", { cls: "clickable-icon pending-capture-cancel",
-      attr: { type: "button", "aria-label": "Cancel", title: "Cancel" } });
-    setIcon(cancel, "x");
-    cancel.onclick = () => this.close();
     const submit = entry.createEl("button", { cls: "pending-capture-submit", attr: { type: "submit", "aria-label": "Add task", title: "Add task" } });
     setIcon(submit, "arrow-up");
     const options = fields.createDiv({ cls: "pending-capture-options" });

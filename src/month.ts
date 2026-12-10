@@ -1,4 +1,5 @@
-import { localDay } from "./task-filters";
+import type { Period } from "./view-options";
+import { localDay, shiftDay } from "./task-filters";
 
 export function shiftMonth(date: string, offset: number): string {
   const day = new Date(date + "T12:00:00");
@@ -17,4 +18,11 @@ export function monthDays(date: string): string[] {
     day.setDate(day.getDate() + 1);
   } while (day.getMonth() === month || day.getDay() !== 0);
   return days;
+}
+
+export function periodDays(day: string, period: Period): string[] {
+  if (period === "month") return monthDays(day);
+  const start = period === "week" ? shiftDay(day, -new Date(day + "T12:00:00").getDay()) : day;
+  const length = period === "week" ? 7 : period === "three-days" ? 3 : 1;
+  return Array.from({ length }, (_, i) => shiftDay(start, i));
 }

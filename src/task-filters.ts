@@ -77,7 +77,7 @@ export function shiftDay(day: string, delta: number): string {
   return localDay(date);
 }
 
-export function upcomingGroups(tasks: Task[], today: string, start: string) {
+export function upcomingGroups(tasks: Task[], today: string, start: string, dayCount = 8) {
   const first = start < today ? today : start;
   const groups: { name: string; date?: string; tasks: Task[] }[] = [];
   const past = tasks.filter((task) => task.scheduled && task.scheduled.date < today && task.stage_category !== "done");
@@ -87,7 +87,7 @@ export function upcomingGroups(tasks: Task[], today: string, start: string) {
   groups.push({ name: "Overdue", tasks: past.filter((task) => !ongoing.includes(task)) });
   const earlier = tasks.filter((task) => task.scheduled && task.scheduled.date >= today && task.scheduled.date < first);
   if (earlier.length) groups.push({ name: "Earlier", tasks: earlier });
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < dayCount; i++) {
     const date = shiftDay(first, i);
     const day = new Date(date + "T12:00:00");
     const relative = date === today ? "Today" : date === shiftDay(today, 1) ? "Tomorrow"
@@ -95,7 +95,7 @@ export function upcomingGroups(tasks: Task[], today: string, start: string) {
     const name = day.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " - " + relative;
     groups.push({ name, date, tasks: tasks.filter((task) => task.scheduled?.date === date) });
   }
-  const end = shiftDay(first, 7);
+  const end = shiftDay(first, dayCount - 1);
   groups.push({ name: "Later", tasks: tasks.filter((task) => task.scheduled && task.scheduled.date > end) });
   return groups;
 }

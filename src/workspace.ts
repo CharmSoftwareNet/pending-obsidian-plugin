@@ -1,3 +1,4 @@
+import { mountViewOptions, readOptions } from "./view-options";
 import { artwork } from "./artwork";
 import { draggable, dropTarget, treeTarget } from "./drag";
 import { moveToList } from "./list-actions";
@@ -103,7 +104,7 @@ export class PendingView extends ItemView {
       attr: { "aria-label": "Task details" } });
     this.register(this.store.appearance.bind(this.details, "workspace"));
     this.registerDomEvent(root, "keydown", (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || root.querySelector(".pending-options:popover-open")) return;
       if (root.hasClass("is-browsing")) root.removeClass("is-browsing");
       else if (root.hasClass("has-details")) this.guard(() => this.closeDetails());
       else return;
@@ -193,7 +194,7 @@ export class PendingView extends ItemView {
   }
 
   private render(resetScroll = false): void {
-    const { center, nav, store } = this;
+    const { center, nav, store, contentEl: root } = this;
     const snapshot = store.snapshot;
     const navScroll = nav.scrollTop;
     const listScroll = resetScroll ? 0 : center.querySelector(".pending-results")?.scrollTop ?? 0;
@@ -204,12 +205,15 @@ export class PendingView extends ItemView {
       this.search = "";
       nav.empty();
       center.empty();
+      root.toggleClass("is-starting", store.loading && !store.error);
       status(center, store);
+      if (store.loading && !store.error) return;
       const retry = iconButton(center, "refresh-cw", "Refresh Pending", () => { void store.refresh(); });
       retry.disabled = store.loading || !store.connected;
       this.lastSnapshot = null;
       return;
     }
+    root.removeClass("is-starting");
     if (snapshot === this.lastSnapshot && store.loading) return;
     const active = center.doc.activeElement;
     const focused = active === center.querySelector(".pending-search input") ? ".pending-search input"
@@ -304,7 +308,8 @@ export class PendingView extends ItemView {
       ? saved : this.selected === "upcoming" ? "kanban" : "list";
     const switcher = bar.createDiv({ cls: "pending-view-toggle", attr: { role: "group", "aria-label": "View" } });
     for (const key of Object.keys(layouts) as Layout[]) {
-      const [name, icon] = layouts[key];
+      const [title, icon] = layouts[key];
+      const name = key === "kanban" && this.selected === "upcoming" ? "Board" : title;
       const button = iconButton(switcher, icon, name, () => {
         if (key === layout) return;
         this.app.saveLocalStorage(layoutKey, key);
@@ -335,17 +340,27 @@ export class PendingView extends ItemView {
     if (layout === "calendar" || this.selected === "upcoming") sort.remove();
     if (store.error) status(center, store);
     const results = center.createDiv({ cls: "pending-results" });
+    const optionsKey = "pending-tasks:options:" + this.selected + ":" + layout;
+    const overdueKey = "pending-tasks:overdue:" + this.selected;
+    const datedView = this.selected === "today" || this.selected === "upcoming";
+    const savedOptions = readOptions(this.selected, layout, this.app.loadLocalStorage(optionsKey));
+    if (datedView) savedOptions.overdue = this.app.loadLocalStorage(overdueKey) !== false;
+    let settings = savedOptions;
     const tasks = ordered(snapshot.tasks);
     const renderResults = () => {
       results.empty();
       const today = localDay();
+      results.toggleClass("is-compact", layout === "list" && settings.compact);
+      results.toggleClass("hide-task-fields", (layout === "list" || layout === "kanban") && !settings.fields);
       const matches = tasksForView(folder ? tasks.filter((task) => scope.has(task.container_id ?? "")) : tasks,
-        folder ? "all" : this.selected, today, this.search, this.sort, paths);
+        folder ? "all" : this.selected, today, this.search, this.sort, paths)
+        .filter(task => !datedView || settings.overdue || task.scheduled!.date >= today);
       const options = { select: (task: Task) => this.showDetails({ task }), selectedId: this.selectedTask?.id };
       if (layout !== "list") {
         renderCards(results, layout, this.selected, list, matches, filter, snapshot, store, this.app, options,
           this.month, (date) => { this.month = date; results.scrollLeft = 0; renderResults(); },
-          addTask, (task) => this.checkEdit(task));
+          addTask, (task) => this.checkEdit(task), settings, paths,
+          folder || list ? lists.filter(item => folder ? scope.has(item.id) : item.id === list?.id).map(item => item.id) : []);
       } else if (folder && !this.search.trim()) {
         const bodies = new Map<string, HTMLElement>([[folder.id, results]]);
         const groups = new Map<string, Task[]>();
@@ -401,6 +416,14 @@ export class PendingView extends ItemView {
         if (!visible.length) renderTaskTree(results, [], filter, snapshot, store, this.app, options);
       } else renderTaskTree(results, matches, filter, snapshot, store, this.app, options, list ? undefined : paths);
     };
+    mountViewOptions(actions, this.selected, layout, savedOptions, next => {
+      settings = next;
+      results.scrollTo(0, 0);
+      renderResults();
+    }, next => {
+      this.app.saveLocalStorage(optionsKey, next);
+      if (datedView) this.app.saveLocalStorage(overdueKey, next.overdue);
+    });
     search.oninput = () => { this.search = search.value; renderResults(); };
     renderResults();
     results.scrollTop = listScroll;

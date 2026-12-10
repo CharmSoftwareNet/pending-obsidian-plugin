@@ -28,6 +28,7 @@ export class PendingEmbed extends MarkdownRenderChild {
     const { containerEl, store, reference } = this;
     containerEl.empty();
     const snapshot = store.snapshot;
+    if (!snapshot && store.loading && !store.error) { status(containerEl, store); return; }
     const list = reference.type === "list"
       ? snapshot?.containers.find((item) => item.id === reference.id && item.container_type === "list")
       : null;
