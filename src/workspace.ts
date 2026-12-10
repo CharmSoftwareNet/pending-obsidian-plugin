@@ -332,13 +332,14 @@ export class PendingView extends ItemView {
       button.createSpan({ text: name });
     }
     const filter = this.taskFilter;
-    renderTaskFilter(bar, filter, (next) => {
+    const actions = bar.createDiv({ cls: "pending-view-actions" });
+    renderTaskFilter(actions, filter, (next) => {
       this.taskFilter = next;
       this.app.saveLocalStorage(taskFilterKey, next);
       this.render(true);
       center.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
     });
-    const sort = iconButton(bar, "arrow-down-wide-narrow", "Sort by " + sortChoices[this.sort], () => {
+    const sort = iconButton(actions, "arrow-down-wide-narrow", "Sort by " + sortChoices[this.sort], () => {
       const menu = new Menu();
       for (const key of Object.keys(sortChoices) as TaskSort[]) {
         menu.addItem((item) => item.setTitle(sortChoices[key]).setChecked(this.sort === key)

@@ -21,14 +21,14 @@ export function iconButton(parent: HTMLElement, icon: string, label: string, act
 
 export function status(parent: HTMLElement, store: PendingStore): void {
   const message = store.error
-    || (store.loading ? "Loading Pendingâ€¦" : "Add a Pending API key in Settings â†’ Pending.");
+    || (store.loading ? "Loading Pending…" : "Add a Pending API key in Settings → Pending.");
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });
 }
 
 export function copyReference(reference: Reference): void {
   void navigator.clipboard.writeText(markdownReference(reference)).then(
     () => new Notice("Pending embed copied."),
-    () => new Notice("Couldnâ€™t copy the embed. Use Pending: Insert task or list embed from the command palette."),
+    () => new Notice("Couldn’t copy the embed. Use Pending: Insert task or list embed from the command palette."),
   );
 }
 
