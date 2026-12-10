@@ -1,3 +1,4 @@
+import { QuickAdd } from "./quick-add";
 import { artwork } from "./artwork";
 import { draggable } from "./drag";
 import { creation } from "./list-actions";
@@ -41,6 +42,7 @@ export class ContainerDialog extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("pending-dialog");
+    this.store.appearance.apply(this.modalEl);
     const kind = this.create?.kind ?? "list";
     const label = kind === "folder" ? "Folder name" : "List name";
     this.setTitle(this.create ? "New " + kind + " in " + this.list.name : "Rename list");
@@ -157,7 +159,7 @@ export function renderTask(
   const body = row.createDiv({ cls: "pending-row-body" });
   const open = () => {
     if (options.select) options.select(task);
-    else new TaskEditor(app, store, snapshot, { task }).open();
+    else new TaskEditor(app, store, snapshot, { task }, row).open();
   };
   const title = writable || options.select
     ? body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } })
@@ -196,7 +198,7 @@ export function renderTask(
       actions.addItem((item) => item.setTitle("Rename task").setIcon("text-cursor-input").onClick(() => editTitle(body, task, store)));
       const list = snapshot.containers.find((item) => item.id === task.container_id);
       if (list && canWrite(snapshot, list)) actions.addItem((item) => item.setTitle("Add subtask").setIcon("list-plus")
-        .onClick(() => new TaskEditor(app, store, snapshot, { list, parent: task }).open()));
+        .onClick(() => new TaskEditor(app, store, snapshot, { list, parent: task }, row).open()));
     }
     actions.addItem((item) => item.setTitle("Copy task embed").setIcon("link")
       .onClick(() => copyReference({ type: "task", id: task.id })));
@@ -258,7 +260,7 @@ export function renderList(
   const actions = header.createDiv({ cls: "pending-list-actions" });
   renderTaskFilter(actions, filter, onFilterChange);
   if (canWrite(snapshot, list)) {
-    iconButton(actions, "plus", `Add task to ${list.name}`, () => new TaskEditor(app, store, snapshot, { list }).open());
+    iconButton(actions, "plus", `Add task to ${list.name}`, () => new QuickAdd(app, store, list, "", "embeds").open());
   }
   if (options.refresh) {
     const refresh = iconButton(actions, "refresh-cw", "Refresh Pending embed", () => { void store.refresh(); });

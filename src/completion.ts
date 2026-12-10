@@ -1,3 +1,4 @@
+import { inheritAppearance } from "./appearance";
 import { App, Modal, Notice, setIcon } from "obsidian";
 import { describeError, taskCompletion, type Task } from "./api";
 import type { PendingStore } from "./store";
@@ -22,12 +23,13 @@ function displayDay(day: string): string {
 
 class EarlyCompletion extends Modal {
   private confirmed = false;
-  constructor(app: App, private task: Task, private day: string, private resolve: (yes: boolean) => void) {
+  constructor(app: App, private task: Task, private day: string, private source: HTMLElement, private resolve: (yes: boolean) => void) {
     super(app);
   }
 
   onOpen(): void {
     this.modalEl.addClass("pending-dialog");
+    inheritAppearance(this.modalEl, this.source);
     this.setTitle("Complete this occurrence early?");
     const date = displayDay(this.day);
     this.contentEl.createEl("p", { text: "This completes the " + date + " occurrence of “" + this.task.title + "”." });
@@ -62,7 +64,7 @@ export function completionCheckbox(row: HTMLElement, task: Task, writable: boole
     input.checked = done;
     try {
       const day = earlyOccurrence(task);
-      if (day && !await new Promise<boolean>((resolve) => new EarlyCompletion(app, task, day, resolve).open())) return;
+      if (day && !await new Promise<boolean>((resolve) => new EarlyCompletion(app, task, day, row, resolve).open())) return;
       if (!input.isConnected) {
         new Notice("The task view changed. Check the current occurrence and try again.");
         return;

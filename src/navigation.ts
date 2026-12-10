@@ -43,3 +43,22 @@ export function folderContents(containers: Container[], folder: Container) {
   visit(folder, 0);
   return result;
 }
+
+export function listPaths(containers: Container[]): Map<string, string> {
+  const byId = new Map(containers.map((item) => [item.id, item]));
+  const paths = new Map<string, string>();
+  for (const list of containers) {
+    if (list.container_type !== "list") continue;
+    const parts = [list.name];
+    let parent = list.parent_id;
+    const seen = new Set<string>();
+    while (parent && byId.has(parent) && !seen.has(parent)) {
+      seen.add(parent);
+      const folder = byId.get(parent)!;
+      parts.unshift(folder.name);
+      parent = folder.parent_id;
+    }
+    paths.set(list.id, parts.join(" / "));
+  }
+  return paths;
+}

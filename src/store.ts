@@ -1,6 +1,8 @@
+import { Appearance } from "./appearance";
 import { describeError, PendingApi, PendingError, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
 export class PendingStore {
+  readonly appearance = new Appearance();
   snapshot: Snapshot | null = null;
   error = "";
   private api: PendingApi | null = null;

@@ -1,3 +1,4 @@
+import { inheritAppearance } from "./appearance";
 import { Notice } from "obsidian";
 import { canWrite, describeError, type Task, type Container } from "./api";
 import { treePlacement } from "./list-actions";
@@ -94,6 +95,7 @@ export function draggable(row: HTMLElement, task: Task | Container, store: Pendi
         if (!row.isConnected || !(event.buttons & 1)) { cancel(); return; }
         row.setPointerCapture(start.pointerId);
         ghost = doc.body.createDiv({ cls: "pending-drag-preview" });
+        inheritAppearance(ghost, row);
         ghost.createEl("strong", { text: tree ? task.name : task.title });
         hint = ghost.createSpan();
         if (tree) doc.body.addClass("pending-tree-dragging");

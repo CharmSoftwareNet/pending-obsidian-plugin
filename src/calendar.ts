@@ -1,3 +1,4 @@
+import { inheritAppearance } from "./appearance";
 import { App, Modal, setIcon } from "obsidian";
 import { monthDays, shiftMonth } from "./month";
 import { localDay } from "./task-filters";
@@ -35,6 +36,7 @@ class SchedulePicker extends Modal {
   constructor(app: App, private input: HTMLInputElement) { super(app); }
   onOpen(): void {
     const field = this.input;
+    inheritAppearance(this.modalEl, field);
     const choose = (value: string) => {
       field.value = value;
       field.dispatchEvent(new Event("change", { bubbles: true }));
