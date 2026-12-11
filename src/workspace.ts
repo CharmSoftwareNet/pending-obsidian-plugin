@@ -76,6 +76,7 @@ export class PendingView extends ItemView {
   private readonly favorites = new Set<string>();
   private quickDestination?: string;
   private nav!: HTMLElement;
+  private browserLink!: HTMLAnchorElement;
   private center!: HTMLElement;
   private details!: HTMLElement;
   private editor?: TaskForm;
@@ -99,7 +100,15 @@ export class PendingView extends ItemView {
     const root = this.contentEl;
     root.addClass("pending-workspace");
     this.register(this.store.appearance.bind(root, "workspace"));
-    this.nav = root.createEl("nav", { cls: "pending-tree", attr: { "aria-label": "Pending navigation" } });
+    const sidebar = root.createEl("nav", { cls: "pending-tree", attr: { "aria-label": "Pending navigation" } });
+    this.nav = sidebar.createDiv({ cls: "pending-tree-scroll" });
+    const footer = sidebar.createDiv({ cls: "pending-tree-footer" });
+    this.browserLink = footer.createEl("a", {
+      href: this.store.workspaceUrl,
+      attr: { target: "_blank", rel: "noopener noreferrer" },
+    });
+    leadingIcon(this.browserLink, "external-link");
+    this.browserLink.createSpan({ text: "Open Pending in browser" });
     this.center = root.createEl("section", { cls: "pending-center" });
     this.details = root.createEl("aside", { cls: "pending-details pending-task-editor-modal",
       attr: { "aria-label": "Task details" } });
@@ -198,6 +207,7 @@ export class PendingView extends ItemView {
   private render(resetScroll = false): void {
     const { center, nav, store, contentEl: root } = this;
     const snapshot = store.snapshot;
+    this.browserLink.href = store.workspaceUrl;
     const navScroll = nav.scrollTop;
     const listScroll = resetScroll ? 0 : center.querySelector(".pending-results")?.scrollTop ?? 0;
     if (!snapshot) {
@@ -536,38 +546,54 @@ export class PendingView extends ItemView {
         treeTarget(el, this.store, item, workspaceRoots, reveal);
       }
     };
+    const attachActions = (host: HTMLElement, name: string, buildMenu: () => Menu) => {
+      const more = iconButton(host, "more-horizontal", "Actions for " + name, () => {
+        const menu = buildMenu();
+        more.setAttribute("aria-expanded", "true");
+        menu.onHide(() => more.setAttribute("aria-expanded", "false"));
+        showMenu(more, menu);
+      });
+      more.addClass("pending-tree-more");
+      more.setAttribute("aria-haspopup", "menu");
+      more.setAttribute("aria-expanded", "false");
+      host.oncontextmenu = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        buildMenu().showAtMouseEvent(event);
+      };
+    };
+    const listMenu = (list: Container) => {
+      const menu = new Menu();
+      if (canWrite(snapshot, list)) {
+        menu.addItem(entry => entry.setTitle("New task").setIcon("list-plus")
+          .onClick(() => new QuickAdd(this.app, this.store, list).open()));
+        if (!list.is_scratch) menu.addItem(entry => entry.setTitle("Rename list").setIcon("pencil")
+          .onClick(() => new ContainerDialog(this.app, this.store, list).open()));
+      }
+      menu.addItem(entry => entry.setTitle("Copy list embed").setIcon("link")
+        .onClick(() => copyReference({ type: "list", id: list.id })));
+      return menu;
+    };
     const row = (parent: HTMLElement, id: string, icon: string, name: string) => {
-      const button = parent.createEl("button", { cls: "pending-tree-row", attr: { type: "button", "aria-current": String(id === this.selected) } });
       const list = byId.get(id);
+      const hasActions = list && !workspaceRoots.has(id);
+      const host = hasActions ? parent.createDiv({ cls: "pending-tree-item" }) : parent;
+      const button = host.createEl("button", { cls: "pending-tree-row", attr: { type: "button", "aria-current": String(id === this.selected) } });
       if (!list) button.dataset.view = id;
       if (list && icon !== "star") artwork(button, this.store, list.icon || icon, list.color);
       else leadingIcon(button, icon);
-      if (list && !workspaceRoots.has(id)) {
-        if (icon !== "star") bindTree(button, id);
-        const writable = canWrite(snapshot, list);
-        button.oncontextmenu = (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const menu = new Menu();
-          if (writable) {
-            menu.addItem((item) => item.setTitle("New task").setIcon("list-plus")
-              .onClick(() => new QuickAdd(this.app, this.store, list).open()));
-            if (!list.is_scratch) menu.addItem((item) => item.setTitle("Rename list").setIcon("pencil")
-              .onClick(() => new ContainerDialog(this.app, this.store, list).open()));
-          }
-          menu.addItem((item) => item.setTitle("Copy list embed").setIcon("link")
-            .onClick(() => copyReference({ type: "list", id })));
-          menu.showAtMouseEvent(event);
-        };
-        if (writable) dropTarget(button, this.store, async (task) => {
+      button.createSpan({ text: name });
+      button.onclick = () => this.navigate(id);
+      if (hasActions) {
+        if (icon !== "star") bindTree(host, id);
+        attachActions(host, name, () => listMenu(list));
+        if (canWrite(snapshot, list)) dropTarget(host, this.store, async (task) => {
           if (task.container_id === id) return;
           this.checkEdit(task);
           await this.store.mutate(moveToList(snapshot, task, list));
         }, "Move to " + list.name, (task) => task.container_id !== id &&
           task.space_id === list.space_id && task.workflow_id === list.workflow_id);
       }
-      button.createSpan({ text: name });
-      button.onclick = () => this.navigate(id);
     };
     if (addTask) {
       const add = nav.createEl("button", { cls: "pending-nav-add", attr: { type: "button" } });
@@ -610,29 +636,33 @@ export class PendingView extends ItemView {
           row(host, item.id, "list", item.name);
           continue;
         }
-        const folder = host.createEl("details");
-        folder.open = this.folderState.get(item.id) ?? ancestors.has(item.id);
-        const summary = folder.createEl("summary", { cls: "pending-tree-row" });
-        summary.dataset.folder = item.id;
-        summary.setAttribute("aria-current", String(this.selected === item.id));
-        bindTree(summary, item.id);
-        summary.onclick = (event) => {
-          if (event.detail && event.clientX - summary.getBoundingClientRect().left < 24) return;
-          event.preventDefault();
+        const header = host.createDiv({ cls: "pending-tree-item pending-folder-row" });
+        const childrenEl = host.createDiv({ cls: "pending-tree-children" });
+        const toggle = iconButton(header, "chevron-right", "Toggle " + item.name, () => {
+          const open = childrenEl.hidden;
+          this.folderState.set(item.id, open);
+          displayChildren(open);
+        });
+        toggle.addClass("pending-folder-toggle");
+        const displayChildren = (open: boolean) => {
+          childrenEl.hidden = !open;
+          toggle.setAttribute("aria-expanded", String(open));
+          setIcon(toggle, open ? "chevron-down" : "chevron-right");
+        };
+        displayChildren(this.folderState.get(item.id) ?? ancestors.has(item.id));
+        const button = header.createEl("button", { cls: "pending-tree-row", attr: {
+          type: "button", "aria-current": String(this.selected === item.id),
+        } });
+        button.dataset.folder = item.id;
+        bindTree(header, item.id);
+        button.onclick = () => {
           this.folderState.set(item.id, true);
           this.navigate(item.id);
         };
-        artwork(summary, this.store, item.icon || "folder", item.color);
-        if (canWrite(snapshot, item)) {
-          summary.oncontextmenu = (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            createMenu(item).showAtMouseEvent(event);
-          };
-        }
-        summary.createSpan({ text: item.name });
-        folder.ontoggle = () => { if (folder.isConnected) this.folderState.set(item.id, folder.open); };
-        append(folder.createDiv({ cls: "pending-tree-children" }), item.id);
+        artwork(button, this.store, item.icon || "folder", item.color);
+        button.createSpan({ text: item.name });
+        if (canWrite(snapshot, item)) attachActions(header, item.name, () => createMenu(item));
+        append(childrenEl, item.id);
       }
     };
     append(nav, null);

@@ -58,14 +58,16 @@ export function draggable(row: HTMLElement, task: Task | Container, store: Pendi
       target = intent ? next : null;
       if (target && intent) target.dataset.pendingDrop = intent.position;
       if (hint) hint.setText(intent?.label ?? (tree ? "Choose a folder or insertion line" : "Choose a destination"));
-      const summary = hit?.closest<HTMLElement>(".pending-tree summary") ?? null;
-      if (summary !== folder) {
+      const header = hit?.closest<HTMLElement>(".pending-folder-row") ?? null;
+      if (header !== folder) {
         window.clearTimeout(timer);
-        folder = summary;
-        const branch = folder?.closest("details");
-        if (branch && !branch.open) timer = window.setTimeout(() => { branch.open = true; }, 500);
+        folder = header;
+        const toggle = header?.querySelector<HTMLButtonElement>(".pending-folder-toggle");
+        if (toggle?.getAttribute("aria-expanded") === "false") timer = window.setTimeout(() => {
+          if (toggle.isConnected && toggle.getAttribute("aria-expanded") === "false") toggle.click();
+        }, 500);
       }
-      const pane = hit?.closest<HTMLElement>(".pending-tree, .pending-results");
+      const pane = hit?.closest<HTMLElement>(".pending-tree-scroll, .pending-results");
       if (pane) {
         const rect = pane.getBoundingClientRect();
         if (event.clientY < rect.top + 24) pane.scrollTop -= 12;

@@ -156,10 +156,42 @@
 
 .pending-tree {
   flex: 0 0 clamp(224px, 22%, 286px);
-  padding: 8px 12px 12px;
+  display: flex;
+  flex-direction: column;
   border-inline-end: 1px solid var(--divider-color);
   background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.pending-tree-scroll {
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
+  padding: 8px 12px;
+}
+
+.pending-tree-footer {
+  flex: none;
+  padding: 4px 12px;
+  border-block-start: 1px solid var(--divider-color);
+}
+
+.pending-tree-footer a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--pending-muted);
+  font-size: var(--font-ui-small);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+}
+
+.pending-tree-footer a:hover,
+.pending-tree-footer a:focus-visible {
+  color: var(--pending-accent);
+  background: var(--pending-soft);
 }
 
 .pending-workspace:not(.is-collapsed) .pending-show-lists,
@@ -354,7 +386,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-workspace [data-view="all"] .pending-leading-icon { color: var(--pending-blue); }
 .pending-workspace [data-view="today"] .pending-leading-icon { color: var(--pending-amber); }
 .pending-workspace [data-view="upcoming"] .pending-leading-icon { color: var(--pending-cyan); }
-.pending-tree summary .pending-artwork,
+.pending-tree .pending-folder-row .pending-artwork,
 .pending-list-heading[data-view="folder"] .pending-artwork { color: var(--pending-folder); }
 .pending-tree button .pending-artwork,
 .pending-list-heading[data-view="list"] .pending-artwork,
@@ -365,12 +397,27 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   flex: 0 0 8px;
 }
 
-.pending-tree summary.pending-tree-row::before {
-  content: "▸";
-  color: var(--pending-muted);
+.pending-tree-item {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
 }
-
-.pending-tree details[open] > summary.pending-tree-row::before { content: "▾"; }
+.pending-tree-item > button.pending-tree-row { flex: 1; min-width: 0; }
+.pending-tree-item .pending-tree-more { flex: none; width: 28px; min-height: 28px; margin-inline-end: 2px; }
+.pending-tree-item .pending-folder-toggle { align-self: stretch; width: 24px; --icon-size: 12px; }
+.pending-folder-row > button.pending-tree-row { padding-inline-start: 0; }
+.pending-folder-row > .pending-tree-row::before { display: none; }
+.pending-tree-item:hover, .pending-tree-item:focus-within,
+.pending-tree-item:has(> [aria-current="true"]) { background: var(--pending-soft); }
+@media (hover: hover) and (pointer: fine) {
+  .pending-tree-item:not(:hover, :focus-within) > .pending-tree-more[aria-expanded="false"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (pointer: coarse) {
+  .pending-tree-item .pending-tree-more { width: 44px; min-height: 44px; }
+}
 .pending-tree :is(button, summary).pending-tree-row:hover { background: var(--pending-soft); }
 
 .pending-tree :is(button, summary).pending-tree-row[aria-current="true"] {
@@ -606,6 +653,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   .pending-task-row:not(:hover, :focus-within, .is-selected) .pending-row-actions { opacity: .7; }
 }
 
+.pending-tree-footer a:focus-visible,
 .pending-tree .pending-tree-row:focus-visible,
 .pending-task-row button.pending-task-name:focus-visible,
 .pending-icon-button:focus-visible,
@@ -1358,10 +1406,10 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-thread p { white-space: pre-wrap; margin-block: 4px; }
 .pending-editor-appearance > a.pending-editor-action { display: inline-flex; align-items: center; gap: 6px; margin-block: 6px; }
 
-.pending-tree .pending-tree-row[data-pending-drop="before"] { box-shadow: inset 0 3px var(--interactive-accent); }
-.pending-tree .pending-tree-row[data-pending-drop="after"] { box-shadow: inset 0 -3px var(--interactive-accent); }
-.pending-tree .pending-tree-row.is-movable { cursor: grab; user-select: none; }
-.pending-tree .pending-tree-row.is-dragging { opacity: .5; }
+.pending-tree .pending-tree-item[data-pending-drop="before"] { box-shadow: inset 0 3px var(--interactive-accent); }
+.pending-tree .pending-tree-item[data-pending-drop="after"] { box-shadow: inset 0 -3px var(--interactive-accent); }
+.pending-tree .pending-tree-item.is-movable { cursor: grab; user-select: none; }
+.pending-tree .pending-tree-item.is-dragging { opacity: .5; }
 .pending-tree-dragging .pending-list-section.pending-tree-zone {
   color: var(--text-accent);
   border-radius: var(--radius-s);
