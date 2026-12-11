@@ -1,6 +1,7 @@
 import { fillForecasts, forecastRow, type Forecast } from "./forecasts";
 import { App } from "obsidian";
 import { type Container, type Snapshot, type Task } from "./api";
+import { todayCalendar } from "./today-calendar";
 import { monthGrid } from "./calendar";
 import { dropTarget } from "./drag";
 import { changeStage } from "./list-actions";
@@ -19,16 +20,13 @@ export type Layout = keyof typeof layouts;
 export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, view: string, list: Container | undefined, tasks: Task[],
   filter: TaskFilter, snapshot: Snapshot, store: PendingStore, app: App, options: RowOptions,
   month: string, go: (date: string) => void, add: ((date: string) => void) | undefined, checkEdit: (task: Task) => void,
-  settings: ViewOptions, paths: Map<string, string>, scope: string[]): void {
+  settings: ViewOptions, paths: Map<string, string>, scope: string[], expandedOverdue = new Set<string>(), openUpcoming?: () => void): void {
   let visible = tasks.filter((task) => filter === "all" || (task.stage_category === "done") === (filter === "completed"));
   const today = localDay();
+  let past: Task[] = [];
   if (layout === "calendar" && (view === "today" || view === "upcoming")) {
-    const past = visible.filter((task) => task.scheduled!.date < today);
-    if (settings.overdue && past.length) {
-      host.createEl("h3", { cls: "pending-group-name", text: "Overdue" });
-      renderTaskTree(host, past, "all", snapshot, store, app, options);
-    }
-    visible = visible.filter((task) => task.scheduled!.date >= today);
+    if (settings.overdue) past = visible.filter(task => task.scheduled && task.scheduled.date < today && task.stage_category !== "done");
+    visible = visible.filter(task => task.scheduled && task.scheduled.date >= today);
   }
   const card = (parent: HTMLElement, task: Task) => {
     const box = parent.createDiv({ cls: "pending-card" });
@@ -110,7 +108,23 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
       if (!days.has(key)) days.set(key, []);
       days.get(key)!.push(task);
     }
-    const calendar = host.createDiv({ cls: "pending-list-calendar" });
+    const calendar = host.createEl("section", { cls: "pending-list-calendar", attr: { "aria-label": "Task calendar" } });
+    if (past.length) {
+      const overdue = host.createEl("details", { cls: "pending-unscheduled pending-calendar-overdue is-compact" });
+      overdue.createEl("summary", { text: "Overdue (" + past.length + ")" });
+      const body = overdue.createDiv();
+      const show = () => { if (!body.childElementCount) renderTaskTree(body, past, "all", snapshot, store, app, options); };
+      if (expandedOverdue.has(view)) { overdue.open = true; show(); }
+      overdue.ontoggle = () => {
+        if (!overdue.isConnected) return;
+        if (overdue.open) { expandedOverdue.add(view); show(); }
+        else expandedOverdue.delete(view);
+      };
+    }
+    if (view === "today") {
+      todayCalendar(calendar, today, days.get(today) ?? [], (cell, task) => renderTask(cell, task, snapshot, store, app, options), add, openUpcoming);
+      return;
+    }
     const agenda = host.createDiv({ cls: "pending-agenda" });
     const slots = new Map<string, (task: Task, row: Forecast) => void>();
     monthGrid(calendar, month, go, (cell, date) => {

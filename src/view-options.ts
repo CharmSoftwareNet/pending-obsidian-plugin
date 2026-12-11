@@ -14,13 +14,15 @@ export interface ViewOptions {
   zoom: number;
 }
 
+export const viewOptionsKey = (view: string, layout: Layout) => "pending-tasks:options:" + view + ":" + layout;
+
 export function readOptions(view: string, layout: Layout, value: unknown): ViewOptions {
   const saved = (value && typeof value === "object" ? value : {}) as Partial<ViewOptions>;
   const valid = saved.group && Object.prototype.hasOwnProperty.call(groups, saved.group) ? saved.group : undefined;
   const group = layout === "kanban" ? view === "upcoming" ? "scheduled_date" :
     valid && valid !== "none" ? valid : "status" : layout === "grid" && valid ? valid : "none";
-  return { group, compact: saved.compact === true, fields: saved.fields !== false, overdue: saved.overdue !== false,
-    period: saved.period && Object.prototype.hasOwnProperty.call(periods, saved.period) ? saved.period : "month",
+  return { group, compact: layout === "list" && saved.compact !== false, fields: saved.fields !== false, overdue: saved.overdue !== false,
+    period: layout === "calendar" && view === "today" ? "day" : saved.period && Object.prototype.hasOwnProperty.call(periods, saved.period) ? saved.period : "month",
     zoom: typeof saved.zoom === "number" && saved.zoom >= 50 && saved.zoom <= 150 ? saved.zoom : 100 };
 }
 
@@ -108,7 +110,7 @@ export function mountViewOptions(actions: HTMLElement, view: string, layout: Lay
       const group = select("Group by", "group", groups, draft.group, value => { draft.group = value; });
       group.disabled = layout === "kanban" && view === "upcoming";
     }
-    if (layout === "calendar") select("Calendar layout", "calendar", periods, draft.period, value => { draft.period = value; });
+    if (layout === "calendar" && view !== "today") select("Calendar layout", "calendar", periods, draft.period, value => { draft.period = value; });
     if (layout === "grid") {
       const controls = panel.createDiv({ cls: "pending-option-line pending-grid-tools" });
       const out = iconButton(controls, "minus", "Zoom out", () => zoom(draft.zoom - 10));

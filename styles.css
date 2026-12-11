@@ -1874,8 +1874,8 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-options-save span { display: inline-flex; align-items: center; }
 .pending-grid-tools output { min-width: 4ch; text-align: center; }
 .pending-results.hide-task-fields :is(.pending-metadata, .pending-task-snippet, .pending-card-description),
-.pending-results.is-compact .pending-task-snippet { display: none; }
-.pending-results.is-compact .pending-task-list .pending-task-row {
+:is(.pending-results, .pending-embed, .pending-calendar-overdue).is-compact .pending-task-snippet { display: none; }
+:is(.pending-results, .pending-embed, .pending-calendar-overdue).is-compact .pending-task-list .pending-task-row {
   min-height: 34px;
   margin: 0;
   padding: 4px 8px;
@@ -1886,8 +1886,18 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   box-shadow: none;
   font-size: 14px;
 }
-.pending-results.is-compact .pending-task-list .pending-task-row:is(:hover, .is-selected) { background: var(--pending-soft); }
-.pending-results.is-compact .pending-task-row input[type="checkbox"] { --checkbox-size: 16px; }
+:is(.pending-results, .pending-embed, .pending-calendar-overdue).is-compact .pending-task-list .pending-task-row:is(:hover, .is-selected) { background: var(--pending-soft); }
+:is(.pending-results, .pending-embed, .pending-calendar-overdue).is-compact .pending-task-row input[type="checkbox"] { --checkbox-size: 16px; }
+.pending-time-row {
+  display: grid; grid-template-columns: 5.5em minmax(0, 1fr); min-height: 38px;
+  border-block-start: 1px solid var(--pending-line);
+}
+.pending-hour-label { align-self: start; padding: 7px 8px; color: var(--pending-muted); font-size: var(--font-ui-small); }
+.pending-hour-events { padding: 3px 6px; border-inline-start: 1px solid var(--pending-line); }
+.pending-day-timeline { max-height: min(50vh, 28rem); overflow-y: auto; }
+.pending-calendar-event { display: flex; align-items: center; gap: 6px; background: var(--pending-raised); border-radius: var(--radius-s); padding-inline: 5px; }
+.pending-calendar-event .pending-task-row { flex: 1; min-width: 0; }
+.pending-calendar-event + .pending-calendar-event { margin-top: 3px; }
 .pending-month[data-period="day"] { grid-template-columns: minmax(0,1fr); }
 .pending-month[data-period="three-days"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .pending-list-calendar .pending-month:not([data-period="month"]) .pending-day { min-height: 180px; }
