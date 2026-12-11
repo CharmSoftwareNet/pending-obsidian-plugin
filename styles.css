@@ -1621,6 +1621,16 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   .pending-capture .pending-capture-close { min-height: 34px; }
 }
 
+.is-phone .modal.pending-capture:has(> .modal-header-button) {
+  padding-block-start: 12px;
+  row-gap: 8px;
+}
+.is-phone .modal.pending-capture > .modal-header-button {
+  position: static;
+  align-self: flex-end;
+  flex-shrink: 0;
+}
+
 /* Pending web task properties, shared by the details pane and note dialog. */
 .pending-task-editor-modal.pending-details {
   --pending-editor-inset: clamp(14px, 5cqw, 25px);
