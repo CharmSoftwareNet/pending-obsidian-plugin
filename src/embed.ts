@@ -3,6 +3,7 @@ import type { Snapshot } from "./api";
 import { listPaths, workspaceNavigation } from "./navigation";
 import { queryTasks, type Reference } from "./references";
 import type { PendingStore } from "./store";
+import { readOptions, viewOptionsKey } from "./view-options";
 import { smartViews, type TaskFilter } from "./task-filters";
 import { iconButton, renderTaskTree, renderTaskFilter, renderList, renderTask, status } from "./ui";
 
@@ -29,6 +30,8 @@ export class PendingEmbed extends MarkdownRenderChild {
     const { containerEl, store, reference } = this;
     containerEl.empty();
     const snapshot = store.snapshot;
+    containerEl.toggleClass("is-compact", reference.type !== "task" &&
+      readOptions(reference.id, "list", this.app.loadLocalStorage(viewOptionsKey(reference.id, "list"))).compact);
     if (!snapshot && store.loading && !store.error) { status(containerEl, store); return; }
     if (snapshot && reference.type === "view") {
       if (store.error) status(containerEl, store);

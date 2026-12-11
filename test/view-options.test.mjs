@@ -4,12 +4,12 @@ import { buildSync } from "esbuild";
 
 const mod = { exports: {} };
 const { outputFiles } = buildSync({
-  stdin: { contents: 'export * from "./src/view-groups"; export * from "./src/view-options"; export * from "./src/month";',
+  stdin: { contents: 'export * from "./src/view-groups"; export * from "./src/view-options"; export * from "./src/month"; export * from "./src/today-calendar";',
     resolveDir: process.cwd() },
   bundle: true, external: ["obsidian"], format: "cjs", write: false,
 });
 new Function("module", "require", outputFiles[0].text)(mod, () => ({ Modal: class {}, FuzzySuggestModal: class {} }));
-const { groupTasks, groupChange, readOptions, periodDays } = mod.exports;
+const { groupTasks, groupChange, readOptions, periodDays, todayCalendar } = mod.exports;
 
 const today = "2028-02-28";
 const task = { id: "t", space_id: "s", version: 1, effective_role: "editor", stage_category: "open", occurrence_id: "occ",
@@ -23,6 +23,21 @@ const snapshot = { capabilities: { scopes: ["work:write"], sponsor_actor_id: "me
   containers: ["L", "M"].map(id => ({ id, order: 1, container_type: "list", effective_role: "editor", space_id: "s" })) };
 const groups = field => groupTasks(field, snapshot.tasks, today, today, false, paths, "me");
 
+test("list layouts default to compact, preserving an explicitly expanded view", () => {
+  for (const view of ["L", "folder", "all", "today", "upcoming"]) {
+    assert.equal(readOptions(view, "list", null).compact, true);
+    assert.equal(readOptions(view, "list", { fields: false }).compact, true);
+    assert.equal(readOptions(view, "list", { compact: false }).compact, false);
+    assert.equal(readOptions(view, "grid", {}).compact, false);
+  }
+});
+
+test("Today is a fixed day calendar and Upcoming keeps its selected period", () => {
+  assert.equal(readOptions("today", "calendar", { period: "month" }).period, "day");
+  assert.equal(readOptions("upcoming", "calendar", null).period, "month");
+  assert.equal(readOptions("upcoming", "calendar", { period: "week" }).period, "week");
+});
+
 test("Grid and Kanban retain their own defaults and Upcoming Board always groups by date", () => {
   assert.equal(readOptions("L", "grid", null).group, "none");
   assert.equal(readOptions("L", "kanban", { group: "none" }).group, "status");
@@ -31,6 +46,27 @@ test("Grid and Kanban retain their own defaults and Upcoming Board always groups
   assert.equal(readOptions("today", "kanban", { group: "priority" }).group, "priority");
   assert.equal(readOptions("L", "grid", { group: "constructor", zoom: 500 }).zoom, 100);
   assert.equal(readOptions("L", "grid", { group: "constructor" }).group, "none");
+});
+
+test("Today places untimed tasks in All day and timed tasks in their hourly cells in time order", () => {
+  const node = (props = {}) => ({
+    ...props, children: [], getBoundingClientRect: () => ({ top: 0 }),
+    createEl(tag, options = {}) {
+      const child = node({ tag, ...options, parentElement: this });
+      this.children.push(child);
+      return child;
+    },
+    createDiv(props) { return this.createEl("div", props); },
+    createSpan(props) { return this.createEl("span", props); },
+  });
+  const root = node(), placed = [];
+  todayCalendar(root, today, [{ ...next, scheduled: { ...next.scheduled, date: today } }, { ...next, id: "all-day", scheduled: { date: today } },
+    { ...next, id: "early", scheduled: { date: today, time: "10:15:00" } }],
+    (event, task) => placed.push([event.parentElement.parentElement, task.id]));
+  const [, allDay, hours] = root.children;
+  assert.equal(hours.children.length, 24);
+  assert.deepEqual(placed.map(([row, id]) => [row === allDay ? "All day" : hours.children.indexOf(row), id]),
+    [["All day", "all-day"], [10, "early"], [10, "n"]]);
 });
 
 test("groupings keep all tasks, duplicate names use paths, tags can appear in multiple groups", () => {

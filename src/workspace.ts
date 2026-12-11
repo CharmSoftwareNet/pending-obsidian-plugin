@@ -1,4 +1,4 @@
-import { mountViewOptions, readOptions } from "./view-options";
+import { mountViewOptions, readOptions, viewOptionsKey } from "./view-options";
 import { artwork } from "./artwork";
 import { draggable, dropTarget, treeTarget } from "./drag";
 import { moveToList } from "./list-actions";
@@ -58,6 +58,7 @@ function leadingIcon(host: HTMLElement, icon: string): void {
 export class PendingView extends ItemView {
   private selected = "all";
   private month = localDay();
+  private readonly expandedOverdue = new Set<string>();
 
   private checkEdit(task: Task): void {
     for (const leaf of this.app.workspace.getLeavesOfType(pendingViewType)) {
@@ -180,11 +181,12 @@ export class PendingView extends ItemView {
     });
   }
 
-  private navigate(id: string): void {
+  private navigate(id: string, layout?: Layout): void {
     this.guard(() => {
       this.closeDetails();
       this.contentEl.removeClass("is-browsing");
       this.selected = id;
+      if (layout) this.app.saveLocalStorage("pending-tasks:layout:" + id, layout);
       this.month = localDay();
       this.search = "";
       this.sort = ["today", "upcoming"].includes(id) ? "scheduled" : "manual";
@@ -323,7 +325,7 @@ export class PendingView extends ItemView {
     const filter = this.taskFilter;
     if (store.error) status(center, store);
     const results = center.createDiv({ cls: "pending-results" });
-    const optionsKey = "pending-tasks:options:" + this.selected + ":" + layout;
+    const optionsKey = viewOptionsKey(this.selected, layout);
     const overdueKey = "pending-tasks:overdue:" + this.selected;
     const datedView = this.selected === "today" || this.selected === "upcoming";
     const savedOptions = readOptions(this.selected, layout, this.app.loadLocalStorage(optionsKey));
@@ -343,7 +345,8 @@ export class PendingView extends ItemView {
         renderCards(results, layout, this.selected, list, matches, filter, snapshot, store, this.app, options,
           this.month, (date) => { this.month = date; results.scrollLeft = 0; renderResults(); },
           addTask, (task) => this.checkEdit(task), settings, paths,
-          folder || list ? lists.filter(item => folder ? scope.has(item.id) : item.id === list?.id).map(item => item.id) : []);
+          folder || list ? lists.filter(item => folder ? scope.has(item.id) : item.id === list?.id).map(item => item.id) : [],
+          this.expandedOverdue, () => this.navigate("upcoming", "calendar"));
       } else if (folder && !this.search.trim()) {
         const bodies = new Map<string, HTMLElement>([[folder.id, results]]);
         const groups = new Map<string, Task[]>();
