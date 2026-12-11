@@ -321,23 +321,6 @@ export class PendingView extends ItemView {
       button.createSpan({ text: name });
     }
     const filter = this.taskFilter;
-    const actions = bar.createDiv({ cls: "pending-view-actions" });
-    renderTaskFilter(actions, filter, (next) => {
-      this.taskFilter = next;
-      this.app.saveLocalStorage(taskFilterKey, next);
-      this.render(true);
-      center.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
-    });
-    const sort = iconButton(actions, "arrow-down-wide-narrow", "Sort by " + sortChoices[this.sort], () => {
-      const menu = new Menu();
-      for (const key of Object.keys(sortChoices) as TaskSort[]) {
-        menu.addItem((item) => item.setTitle(sortChoices[key]).setChecked(this.sort === key)
-          .setIcon({ manual: "list", priority: "zap", scheduled: "calendar", title: "arrow-down-a-z" }[key])
-          .onClick(() => { this.sort = key; this.render(true); }));
-      }
-      showMenu(sort, menu);
-    });
-    if (layout === "calendar" || this.selected === "upcoming") sort.remove();
     if (store.error) status(center, store);
     const results = center.createDiv({ cls: "pending-results" });
     const optionsKey = "pending-tasks:options:" + this.selected + ":" + layout;
@@ -416,6 +399,7 @@ export class PendingView extends ItemView {
         if (!visible.length) renderTaskTree(results, [], filter, snapshot, store, this.app, options);
       } else renderTaskTree(results, matches, filter, snapshot, store, this.app, options, list ? undefined : paths);
     };
+    const actions = bar.createDiv({ cls: "pending-view-actions" });
     mountViewOptions(actions, this.selected, layout, savedOptions, next => {
       settings = next;
       results.scrollTo(0, 0);
@@ -424,6 +408,22 @@ export class PendingView extends ItemView {
       this.app.saveLocalStorage(optionsKey, next);
       if (datedView) this.app.saveLocalStorage(overdueKey, next.overdue);
     });
+    renderTaskFilter(actions, filter, (next) => {
+      this.taskFilter = next;
+      this.app.saveLocalStorage(taskFilterKey, next);
+      this.render(true);
+      center.querySelector<HTMLButtonElement>(".pending-filter-trigger")?.focus();
+    });
+    const sort = iconButton(actions, "arrow-down-wide-narrow", "Sort by " + sortChoices[this.sort], () => {
+      const menu = new Menu();
+      for (const key of Object.keys(sortChoices) as TaskSort[]) {
+        menu.addItem((item) => item.setTitle(sortChoices[key]).setChecked(this.sort === key)
+          .setIcon({ manual: "list", priority: "zap", scheduled: "calendar", title: "arrow-down-a-z" }[key])
+          .onClick(() => { this.sort = key; this.render(true); }));
+      }
+      showMenu(sort, menu);
+    });
+    if (layout === "calendar" || this.selected === "upcoming") sort.remove();
     search.oninput = () => { this.search = search.value; renderResults(); };
     renderResults();
     results.scrollTop = listScroll;
