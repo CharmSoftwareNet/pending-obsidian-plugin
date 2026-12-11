@@ -1,3 +1,4 @@
+import { priorityMark } from "./priority";
 import { App, FuzzySuggestModal, Menu, Modal, Notice, setIcon } from "obsidian";
 import { describeError, type Container } from "./api";
 import type { Surface } from "./appearance";
@@ -47,15 +48,27 @@ function chip(host: HTMLElement, symbol: string, label: string) {
 function choice(host: HTMLElement, symbol: string, label: string, values: string[], initial: number) {
   const { button, display } = chip(host, symbol, label);
   let current = initial;
-  const update = () => display(values[current], current !== 0);
+  const isPriority = label === "Priority";
+  const update = () => {
+    display(values[current], current !== 0);
+    if (isPriority) priorityMark(button.querySelector<HTMLElement>(".pending-leading-icon")!, current);
+  };
   update();
   button.setAttribute("aria-haspopup", "menu");
   button.onclick = () => {
     const menu = new Menu().setUseNativeMenu(false);
-    values.forEach((value, index) => menu.addItem((item) => item
-      .setTitle(label === "Priority" && !index ? "No priority" : value)
-      .setIcon(index ? symbol : "minus").setChecked(index === current)
-      .onClick(() => { current = index; update(); })));
+    for (const index of isPriority ? [0, 3, 2, 1] : values.keys()) {
+      menu.addItem((item) => {
+        if (isPriority) {
+          const fragment = button.ownerDocument.createDocumentFragment();
+          const row = fragment.createSpan({ cls: "pending-priority-choice" });
+          priorityMark(row.createSpan(), index);
+          row.createSpan({ text: index ? values[index] + " priority" : "No priority" });
+          item.setTitle(fragment);
+        } else item.setTitle(values[index]).setIcon(index ? symbol : "minus");
+        item.setChecked(index === current).onClick(() => { current = index; update(); });
+      });
+    }
     const rect = button.getBoundingClientRect();
     menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
   };
@@ -94,7 +107,8 @@ function schedule(app: App, options: HTMLElement, host: HTMLElement, initial: st
 
 export class QuickAdd extends Modal {
   constructor(app: App, private store: PendingStore, private list: Container,
-    private date = "", private surface: Surface = "workspace") { super(app); }
+    private date = "", private surface: Surface = "workspace",
+    private selection?: { title: string; saved: (id: string, replace: boolean) => void }) { super(app); }
 
   onOpen(): void {
     const { store, modalEl, contentEl } = this;
@@ -111,6 +125,7 @@ export class QuickAdd extends Modal {
     icon(box, "list");
     const title = box.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title",
       placeholder: "That thing you need to get done", autocomplete: "off" } });
+    if (this.selection) title.value = this.selection.title;
     const submit = entry.createEl("button", { cls: "pending-capture-submit", attr: { type: "submit", "aria-label": "Add task", title: "Add task" } });
     setIcon(submit, "arrow-up");
     const options = fields.createDiv({ cls: "pending-capture-options" });
@@ -127,14 +142,14 @@ export class QuickAdd extends Modal {
       new ListPicker(this.app, lists, paths, (list) => setList(list, paths)).open();
     };
     const { date, time } = schedule(this.app, options, fields, this.date);
-    const priority = choice(options, "flag", "Priority", ["Priority", "Low", "Medium", "High"], 0);
+    const priority = choice(options, "zap", "Priority", ["Priority", "Low", "Medium", "High"], 0);
     const actor = snapshot.capabilities.sponsor_actor_id;
     const assign = actor ? choice(options, "user-round", "Assignee", ["Unassigned", "Me"], 1) : () => 0;
     const label = options.createEl("label", { cls: "pending-capture-close" });
     const close = label.createEl("input", { attr: { type: "checkbox" } });
-    close.checked = this.app.loadLocalStorage(closeKey) !== false;
-    close.onchange = () => this.app.saveLocalStorage(closeKey, close.checked);
-    label.createSpan({ text: "Close after adding" });
+    close.checked = this.selection ? true : this.app.loadLocalStorage(closeKey) !== false;
+    if (!this.selection) close.onchange = () => this.app.saveLocalStorage(closeKey, close.checked);
+    label.createSpan({ text: this.selection ? "Replace selection" : "Close after adding" });
     const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
     let newId = crypto.randomUUID();
     let newOccurrenceId = crypto.randomUUID();
@@ -153,6 +168,12 @@ export class QuickAdd extends Modal {
         fields.disabled = true;
         await store.mutate(plan);
         new Notice("Task added to " + this.list.name + ".");
+        if (this.selection) {
+          this.close();
+          try { this.selection.saved(newId, close.checked); }
+          catch { new Notice("Task saved. The note link couldn’t be added. Use Copy inline reference."); }
+          return;
+        }
         if (close.checked) { this.close(); return; }
         title.value = "";
         newId = crypto.randomUUID();

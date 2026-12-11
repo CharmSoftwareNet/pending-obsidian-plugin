@@ -1,9 +1,9 @@
 {
   "id": "pending-tasks",
   "name": "Pending",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "minAppVersion": "1.11.4",
-  "description": "Browse and edit Pending tasks in your workspace, and embed tasks or lists in notes.",
+  "description": "Browse and edit Pending tasks in your workspace, and embed tasks, lists or live views in notes.",
   "author": "Charm Software",
   "isDesktopOnly": false
 }

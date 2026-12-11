@@ -1,3 +1,4 @@
+import { fillForecasts, forecastRow, type Forecast } from "./forecasts";
 import { App } from "obsidian";
 import { type Container, type Snapshot, type Task } from "./api";
 import { monthGrid } from "./calendar";
@@ -23,7 +24,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
   const today = localDay();
   if (layout === "calendar" && (view === "today" || view === "upcoming")) {
     const past = visible.filter((task) => task.scheduled!.date < today);
-    if (past.length) {
+    if (settings.overdue && past.length) {
       host.createEl("h3", { cls: "pending-group-name", text: "Overdue" });
       renderTaskTree(host, past, "all", snapshot, store, app, options);
     }
@@ -111,6 +112,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
     }
     const calendar = host.createDiv({ cls: "pending-list-calendar" });
     const agenda = host.createDiv({ cls: "pending-agenda" });
+    const slots = new Map<string, (task: Task, row: Forecast) => void>();
     monthGrid(calendar, month, go, (cell, date) => {
       const number = String(Number(date.slice(-2)));
       if (add) {
@@ -118,13 +120,21 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
           attr: { type: "button", title: "Add task on " + date, "aria-label": "Add task on " + date } });
         day.onclick = () => add(date);
       } else cell.createSpan({ text: number });
-      const scheduled = days.get(date);
-      if (!scheduled?.length) return;
+      const scheduled = days.get(date) ?? [];
       const group = agenda.createDiv();
+      group.hidden = !scheduled.length;
       group.createEl("strong", { text: new Date(date + "T12:00:00").toLocaleDateString(undefined,
         { weekday: "short", month: "short", day: "numeric" }) });
       const count = cell.createEl("button", { cls: "pending-day-count", text: String(scheduled.length),
         attr: { type: "button", "aria-label": "Show tasks on " + date } });
+      count.hidden = !scheduled.length;
+      let size = scheduled.length;
+      slots.set(date, (task, row) => {
+        group.hidden = count.hidden = false;
+        count.setText(String(++size));
+        forecastRow(cell, task, row);
+        forecastRow(group, task, row);
+      });
       count.onclick = () => group.scrollIntoView({ block: "nearest" });
       for (const task of scheduled) {
         const entry = cell.createDiv();
@@ -133,6 +143,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
         renderTask(group, task, snapshot, store, app, options);
       }
     }, false, settings.period);
+    if (filter !== "completed") void fillForecasts(calendar, store, tasks, slots);
     if (days.has("")) {
       const unscheduled = host.createEl("details", { cls: "pending-unscheduled" });
       unscheduled.open = days.size === 1;

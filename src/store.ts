@@ -1,10 +1,16 @@
+import { OfflineCache } from "./offline";
+import { localDay } from "./task-filters";
 import { Appearance } from "./appearance";
-import { describeError, PendingApi, PendingError, type Mutation, type Snapshot, type TaskIcon } from "./api";
+import { describeError, PendingApi, PendingError, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
 export class PendingStore {
   readonly appearance = new Appearance();
   snapshot: Snapshot | null = null;
   error = "";
+  cache?: OfflineCache;
+  offline = false;
+  private lastRead = 0;
+  private lastDay = "";
   private api: PendingApi | null = null;
   private connection = "";
   private reading: Promise<void> | null = null;
@@ -27,6 +33,20 @@ export class PendingStore {
     if (api !== this.api || !this.snapshot?.tasks.some((task) => task.id === id))
       throw new Error("Reopen the task to check access.");
     return comments;
+  }
+
+  private previews = new WeakMap<Task, ReturnType<PendingApi["forecasts"]>>();
+
+  forecasts(task: Task) {
+    if (!this.api || this.offline || !this.snapshot?.tasks.includes(task)) return Promise.resolve([]);
+    const cached = this.previews.get(task);
+    if (cached) return cached;
+    const result = this.api.forecasts(task).catch(error => {
+      this.previews.delete(task);
+      throw error;
+    });
+    this.previews.set(task, result);
+    return result;
   }
 
   private catalog?: Promise<TaskIcon[]>;
@@ -54,7 +74,9 @@ export class PendingStore {
 
   configure(origin: string, token: string): void {
     const connection = token ? `${origin}\n${token}` : "";
-    if (connection === this.connection) return;
+    if (connection === this.connection && token) return;
+    if (this.connection || !connection) this.cache?.clear();
+    this.offline = false;
     this.connection = connection;
     this.catalog = undefined;
     this.api = token ? new PendingApi(origin, token) : null;
@@ -66,12 +88,14 @@ export class PendingStore {
   }
 
   subscribe(listener: () => void): () => void {
+    const resume = !this.listeners.size && this.snapshot && Date.now() - this.lastRead > 15000;
     this.listeners.add(listener);
+    if (resume) queueMicrotask(() => void this.refreshIfActive());
     return () => this.listeners.delete(listener);
   }
 
   async refreshIfActive(): Promise<void> {
-    if (this.listeners.size && this.snapshot) await this.refresh(true);
+    if (this.listeners.size) await this.refresh(true);
   }
 
   async refresh(background = false): Promise<void> {
@@ -80,15 +104,30 @@ export class PendingStore {
     if (this.reading) return this.reading;
     const previousError = this.error;
     let changed = false;
-    this.error = "";
     this.reading = api.read().then((snapshot) => {
       if (this.api !== api) return;
-      changed = !background || JSON.stringify(this.snapshot) !== JSON.stringify(snapshot);
+      changed = !background || this.lastDay !== localDay() || this.offline || JSON.stringify(this.snapshot) !== JSON.stringify(snapshot);
+      this.lastDay = localDay();
+      this.lastRead = Date.now();
+      this.error = "";
+      this.offline = false;
+      if (changed) void this.cache?.save(this.connection, snapshot);
       if (changed) this.snapshot = snapshot;
-    }).catch((error: unknown) => {
+    }).catch(async (error: unknown) => {
       if (this.api !== api) return;
       if (error instanceof PendingError && [401, 403].includes(error.status)) {
+        this.cache?.clear();
+        this.offline = false;
         this.snapshot = null;
+      } else if (error instanceof PendingError && (error.status === 0 || error.status >= 500)) {
+        const saved = this.snapshot ?? await this.cache?.read(this.connection);
+        if (this.api !== api) return;
+        if (saved) {
+          this.offline = true;
+          this.snapshot = { ...saved, capabilities: { ...saved.capabilities, scopes: [] } };
+          this.error = "Offline · Showing the last saved copy. Reconnect to edit.";
+          return;
+        }
       }
       this.error = describeError(error);
     }).finally(() => {
@@ -112,8 +151,9 @@ export class PendingStore {
     try {
       await this.reading;
       if (this.api !== api || !this.snapshot) throw new Error("The Pending connection changed. Reopen the item before editing.");
+      if (this.offline) throw new Error("Reconnect to Pending before editing.");
       const outcomes = await api.write(snapshot.capabilities.device_id, mutations);
-      if (this.api !== api) return;
+      if (this.api !== api) throw new Error("The connection changed. Check Pending before trying again.");
       const changes = outcomes.flatMap((outcome) => outcome.changes);
       if (changes.length) {
         const tasks = new Map(this.snapshot.tasks.map((task) => [task.id, task]));
@@ -128,6 +168,7 @@ export class PendingStore {
           }
         }
         this.snapshot = { ...this.snapshot, tasks: [...tasks.values()], containers: [...containers.values()] };
+        void this.cache?.save(this.connection, this.snapshot);
         this.notify();
       } else {
         refresh = true;

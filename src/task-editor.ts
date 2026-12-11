@@ -1,3 +1,4 @@
+import { sourceNote } from "./source-notes";
 import { descriptionEditor, priorityEditor, titleEditor } from "./task-properties";
 import { inheritAppearance } from "./appearance";
 import { attachPicker } from "./calendar";
@@ -388,6 +389,15 @@ export class TaskForm {
         attr: { target: "_blank", rel: "noopener noreferrer" },
       });
       action(link, "external-link");
+    }
+    const openSource = task && sourceNote(this.app, store, task.id);
+    if (openSource) {
+      const note = tools.createEl("button", { text: "Source note", cls: "is-quiet", attr: { type: "button" } });
+      action(note, "file-text");
+      note.onclick = () => {
+        if (host.closest(".modal") && !this.dirty && !this.saving) this.close();
+        openSource();
+      };
     }
     const trash = task?.effective_role === "owner"
       ? tools.createEl("button", { text: "Move to Trash", cls: "is-quiet is-danger", attr: { type: "button" } }) : null;

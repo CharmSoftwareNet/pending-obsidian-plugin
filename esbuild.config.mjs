@@ -4,7 +4,7 @@ const watch = process.argv.includes("--watch");
 const options = {
   entryPoints: ["src/main.ts"],
   bundle: true,
-  external: ["obsidian"],
+  external: ["obsidian", "@codemirror/*"],
   format: "cjs",
   target: "es2020",
   sourcemap: watch ? "inline" : false,

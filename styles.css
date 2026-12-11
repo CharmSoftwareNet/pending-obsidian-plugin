@@ -631,6 +631,21 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   container: tasklist / inline-size;
 }
 
+.pending-inline {
+  display: inline-flex; align-items: center; gap: .32em; vertical-align: middle;
+  max-width: 100%; padding: 0 .42em; border-radius: .5em;
+  background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+  font-size: .92em; line-height: 1.45;
+}
+.pending-inline:not(.pending-native) { --interactive-accent: #9764ef; }
+.pending-inline input[type="checkbox"] { flex: none; margin: 0; --checkbox-size: 1em; --checkbox-radius: 50%; }
+.pending-inline button {
+  display: block; height: auto; padding: 0; border: 0; box-shadow: none; font: inherit;
+  color: var(--text-normal); background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pending-inline button:hover { text-decoration: underline; }
+.pending-inline button.is-done { text-decoration: line-through; color: var(--text-muted); }
 .pending-embed:has(> .pending-list-header) { background: var(--pending-paper); padding: 12px; }
 .pending-embed .pending-list-header { padding-inline-end: var(--pending-edit-space); }
 .pending-embed button.pending-embed-refresh { float: inline-end; margin-inline-end: var(--pending-edit-space); }
@@ -1271,6 +1286,15 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-day.is-outside { color: var(--text-faint); }
 .pending-day.is-today { outline: 1px solid var(--interactive-accent); outline-offset: -1px; }
 .pending-agenda, .pending-list-calendar button.pending-day-count { display: none; }
+.pending-list-calendar .pending-month button.pending-day-count[hidden], .pending-agenda > div[hidden] { display: none; }
+.pending-forecast {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  padding: 5px; margin-block: 3px; color: var(--pending-muted);
+  border: 1px dashed var(--pending-line); border-radius: 6px; font-size: var(--font-ui-smaller);
+}
+.pending-forecast > span:first-child { display: flex; --icon-size: 13px; color: var(--pending-accent); }
+.pending-forecast > span:nth-child(2) { min-width: 0; flex: 1 1 4em; overflow-wrap: anywhere; }
+.pending-forecast-label { font-size: .88em; }
 .pending-day-time { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .pending-list-calendar .pending-day > div { border-top: 1px solid var(--divider-color); }
 @container tasklist (max-width: 760px) {
@@ -1520,7 +1544,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   background: var(--pending-soft);
 }
 
-.pending-capture-chip .pending-leading-icon:first-child { color: var(--pending-accent); --icon-size: 15px; }
+.pending-capture-chip .pending-leading-icon:first-child:where(:not(.pending-bolts)) { color: var(--pending-accent); --icon-size: 15px; }
 .pending-capture-chip .pending-leading-icon:last-child { --icon-size: 12px; }
 .pending-capture-caption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pending-capture-destination .pending-capture-caption { max-width: 220px; font-weight: 400; }
@@ -1666,6 +1690,13 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 .pending-property-schedule[open] .pending-schedule-arrow { transform: rotate(180deg); }
 .pending-priority { margin-bottom: 6px; font-size: 14px; }
 .pending-priority > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+.pending-priority-choice { display: inline-flex; align-items: center; gap: 8px; }
+.pending-priority-choice .pending-bolts { width: 33px; justify-content: center; }
+.pending-bolts.pending-bolts { display: inline-flex; align-items: center; flex: none; color: var(--pending-muted, var(--text-muted)); }
+.pending-bolts[data-level="1"] { color: var(--pending-cyan, var(--color-cyan)); }
+.pending-bolts[data-level="2"] { color: var(--pending-amber, var(--color-orange)); }
+.pending-bolts[data-level="3"], .pending-metadata .priority-3 { color: var(--pending-pink, var(--color-pink)); }
+.pending-bolts.pending-bolts svg { width: 11px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
 .pending-priority label {
   position: relative;
   display: flex;

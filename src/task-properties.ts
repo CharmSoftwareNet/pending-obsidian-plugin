@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
+import { priorityMark } from "./priority";
 import { setIcon } from "obsidian";
 import { artwork } from "./artwork";
 import type { Task } from "./api";
@@ -112,7 +113,7 @@ export function priorityEditor(host: HTMLElement, value: number) {
     const radio = option.createEl("input", { attr: { type: "radio", name: "priority", value: String(level),
       "aria-label": level === 2 ? "Medium" : name } });
     radio.checked = value === level;
-    setIcon(option.createSpan(), "zap");
+    priorityMark(option.createSpan(), level);
     option.createSpan({ text: name });
     return radio;
   });
