@@ -105,13 +105,21 @@ function schedule(app: App, options: HTMLElement, host: HTMLElement, initial: st
   return { date, time };
 }
 
+type NoteCapture = { title: string; saved: (id: string, replace: boolean) => void };
+
 export class QuickAdd extends Modal {
+  readonly #noteCapture?: NoteCapture;
+
   constructor(app: App, private store: PendingStore, private list: Container,
     private date = "", private surface: Surface = "workspace",
-    private selection?: { title: string; saved: (id: string, replace: boolean) => void }) { super(app); }
+    noteCapture?: NoteCapture) {
+    super(app);
+    this.#noteCapture = noteCapture;
+  }
 
   onOpen(): void {
     const { store, modalEl, contentEl } = this;
+    const capture = this.#noteCapture;
     const snapshot = store.snapshot;
     if (!snapshot) { this.close(); return; }
     modalEl.addClass("pending-dialog", "pending-capture");
@@ -125,7 +133,7 @@ export class QuickAdd extends Modal {
     icon(box, "list");
     const title = box.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title",
       placeholder: "That thing you need to get done", autocomplete: "off" } });
-    if (this.selection) title.value = this.selection.title;
+    if (capture) title.value = capture.title;
     const submit = entry.createEl("button", { cls: "pending-capture-submit", attr: { type: "submit", "aria-label": "Add task", title: "Add task" } });
     setIcon(submit, "arrow-up");
     const options = fields.createDiv({ cls: "pending-capture-options" });
@@ -147,9 +155,9 @@ export class QuickAdd extends Modal {
     const assign = actor ? choice(options, "user-round", "Assignee", ["Unassigned", "Me"], 1) : () => 0;
     const label = options.createEl("label", { cls: "pending-capture-close" });
     const close = label.createEl("input", { attr: { type: "checkbox" } });
-    close.checked = this.selection ? true : this.app.loadLocalStorage(closeKey) !== false;
-    if (!this.selection) close.onchange = () => this.app.saveLocalStorage(closeKey, close.checked);
-    label.createSpan({ text: this.selection ? "Replace selection" : "Close after adding" });
+    close.checked = capture ? true : this.app.loadLocalStorage(closeKey) !== false;
+    if (!capture) close.onchange = () => this.app.saveLocalStorage(closeKey, close.checked);
+    label.createSpan({ text: capture ? "Replace selection" : "Close after adding" });
     const error = form.createDiv({ cls: "pending-form-error", attr: { role: "alert" } });
     let newId = crypto.randomUUID();
     let newOccurrenceId = crypto.randomUUID();
@@ -168,9 +176,9 @@ export class QuickAdd extends Modal {
         fields.disabled = true;
         await store.mutate(plan);
         new Notice("Task added to " + this.list.name + ".");
-        if (this.selection) {
+        if (capture) {
           this.close();
-          try { this.selection.saved(newId, close.checked); }
+          try { capture.saved(newId, close.checked); }
           catch { new Notice("Task saved. The note link couldn’t be added. Use Copy inline reference."); }
           return;
         }

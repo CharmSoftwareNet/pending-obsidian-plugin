@@ -54,7 +54,7 @@ export default class PendingPlugin extends Plugin {
       if (view.file && editor.getSelection().trim()) menu.addItem(item => item.setTitle("Create Pending task")
         .setIcon(pendingIcon).onClick(() => void this.captureSelection(editor, view)));
     }));
-    this.addCommand({ id: "capture-selection", name: "Create task from selection",
+    this.addCommand({ id: "capture-selection", name: "Create task from selection", icon: pendingIcon,
       editorCheckCallback: (checking, editor, view) => {
         if (!view.file || !editor.getSelection().trim()) return false;
         if (!checking) void this.captureSelection(editor, view);
@@ -153,7 +153,13 @@ export default class PendingPlugin extends Plugin {
           new Notice("Task saved. The note changed, so use Copy inline reference to insert the link.");
           return;
         }
-        editor.replaceRange((replace ? "" : text + " ") + inlineReference(id), from, to);
+        const markdown = (replace ? "" : text + " ") + inlineReference(id);
+        const start = editor.getCursor("from");
+        if (start.line === from.line && start.ch === from.ch && editor.getSelection() === text) {
+          editor.replaceSelection(markdown);
+        } else {
+          editor.replaceRange(markdown, from, to);
+        }
       },
     }).open();
   }

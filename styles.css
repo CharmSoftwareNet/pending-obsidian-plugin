@@ -503,6 +503,10 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   box-shadow: 0 4px 16px var(--pending-shadow);
 }
 
+.is-phone:is(.is-floating-nav, .auto-full-screen):not(.is-hidden-nav):has(.mobile-navbar) .pending-center .pending-quick {
+  margin-bottom: max(16px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px) - var(--keyboard-height, 0px) + 8px));
+}
+
 .pending-quick button.pending-destination {
   display: inline-flex;
   align-items: center;
@@ -1619,6 +1623,16 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   .modal.pending-capture { padding: 44px 14px 14px; }
   .pending-capture-entry { gap: 8px; }
   .pending-capture .pending-capture-close { min-height: 34px; }
+}
+
+.is-phone .modal.pending-capture:has(> .modal-header-button) {
+  padding-block-start: 12px;
+  row-gap: 8px;
+}
+.is-phone .modal.pending-capture > .modal-header-button {
+  position: static;
+  align-self: flex-end;
+  flex-shrink: 0;
 }
 
 /* Pending web task properties, shared by the details pane and note dialog. */
