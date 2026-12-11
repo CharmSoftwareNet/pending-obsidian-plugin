@@ -1,3 +1,4 @@
+import { futureDates, previewRequest, type Forecast, type PreviewResponse } from "./forecasts";
 import { requestUrl } from "obsidian";
 
 export const productionOrigin = "https://pending.win";
@@ -99,6 +100,7 @@ export interface Task extends RecordBase {
   scheduled_timezone?: string;
   scheduled_instant?: string | null;
   recurrence: (Partial<RepeatDefinition> & { phrase?: string | null; timezone?: string }) | null;
+  recurrence_next?: Forecast[];
   recurrence_slot?: { date?: string } | null;
   turn_taking?: boolean;
 }
@@ -181,6 +183,12 @@ export class PendingApi {
       this.pages<Task>("tasks"),
     ]);
     return { capabilities, containers, tasks };
+  }
+
+  async forecasts(task: Task) {
+    const request = previewRequest(task);
+    if (!request) return [];
+    return futureDates(await this.request<PreviewResponse>("recurrence/preview", JSON.stringify(request)), task);
   }
 
   async comments(taskId: string): Promise<TaskComment[]> {

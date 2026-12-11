@@ -1,9 +1,14 @@
+import { InlineTask, liveReferences } from "./inline";
+import { linkSource, updateSources } from "./source-notes";
+import { defaultDestination } from "./capture";
+import { QuickAdd } from "./quick-add";
+import { OfflineCache } from "./offline";
 import { readAppearance, type Surface, type Theme } from "./appearance";
-import { Notice, Plugin, addIcon } from "obsidian";
+import { Notice, Plugin, addIcon, type Editor, type MarkdownFileInfo } from "obsidian";
 import { describeError, verifyOrigin } from "./api";
 import { pendingIcon, pendingIconSvg } from "./brand";
 import { EmbedPicker, PendingEmbed } from "./embed";
-import { markdownReference, parseReference } from "./references";
+import { inlineReference, inlineId, markdownReference, parseReference } from "./references";
 import { defaultSettings, PendingSettings, type ConnectionSettings, type PluginSettings } from "./settings";
 import { PendingStore } from "./store";
 import { openPendingSidebar, PendingView, pendingViewType } from "./workspace";
@@ -13,6 +18,7 @@ export default class PendingPlugin extends Plugin {
   private readonly store = new PendingStore();
 
   async onload(): Promise<void> {
+    this.store.cache = new OfflineCache(this.app);
     const data: Partial<PluginSettings> | null = await this.loadData();
     try {
       this.settings = {
@@ -37,12 +43,38 @@ export default class PendingPlugin extends Plugin {
       id: "open-sidebar", name: "Open Pending in right sidebar",
       callback: () => { void openPendingSidebar(this.app); },
     });
-    this.registerInterval(window.setInterval(() => {
-      if (!document.hidden) void this.store.refreshIfActive();
-    }, 90000));
-    this.addCommand({
-      id: "insert-embed",
-      name: "Insert task or list embed",
+    const sync = () => { if (!document.hidden) void this.store.refreshIfActive(); };
+    this.registerDomEvent(window, "focus", sync);
+    this.registerDomEvent(window, "online", sync);
+    this.registerDomEvent(document, "visibilitychange", sync);
+    this.registerInterval(window.setInterval(sync, 90000));
+    this.registerEvent(this.app.vault.on("rename", (file, old) => updateSources(this.app, old, file)));
+    this.registerEvent(this.app.vault.on("delete", file => updateSources(this.app, file.path)));
+    this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, view) => {
+      if (view.file && editor.getSelection().trim()) menu.addItem(item => item.setTitle("Create Pending task")
+        .setIcon(pendingIcon).onClick(() => void this.captureSelection(editor, view)));
+    }));
+    this.addCommand({ id: "capture-selection", name: "Create task from selection",
+      editorCheckCallback: (checking, editor, view) => {
+        if (!view.file || !editor.getSelection().trim()) return false;
+        if (!checking) void this.captureSelection(editor, view);
+        return true;
+      },
+    });
+    this.registerEditorExtension(liveReferences(this.app, this.store));
+    this.registerMarkdownPostProcessor((root, ctx) => {
+      for (const code of Array.from(root.querySelectorAll("code"))) {
+        if (code.closest("pre, a, .pending-inline")) continue;
+        const id = inlineId(code.textContent ?? "");
+        if (!id) continue;
+        const host = code.ownerDocument.createElement("span");
+        code.replaceWith(host);
+        ctx.addChild(new InlineTask(host, this.app, this.store, id));
+      }
+    });
+    for (const inline of [false, true]) this.addCommand({
+      id: inline ? "insert-inline" : "insert-embed",
+      name: inline ? "Insert inline task reference" : "Insert task or list embed",
       editorCallback: (editor, view) => {
         const filePath = view.file?.path;
         const from = editor.getCursor("from");
@@ -53,8 +85,8 @@ export default class PendingPlugin extends Plugin {
             new Notice("The note changed. Run Insert task or list embed again.");
             return;
           }
-          editor.replaceRange(`\n\n${markdown}\n\n`, from, to);
-        });
+          editor.replaceRange(inline ? markdown : `\n\n${markdown}\n\n`, from, to);
+        }, inline);
       },
     });
     this.registerMarkdownCodeBlockProcessor("pending", (source, element, context) => {
@@ -104,12 +136,34 @@ export default class PendingPlugin extends Plugin {
     await workspace.revealLeaf(leaf);
   }
 
-  private async insertEmbed(insert: (markdown: string) => void): Promise<void> {
+  private async captureSelection(editor: Editor, view: MarkdownFileInfo) {
+    const file = view.file;
+    const from = editor.getCursor("from"), to = editor.getCursor("to");
+    const text = editor.getRange(from, to);
+    if (!file || !text.trim()) return;
+    const title = text.trim().replace(/\s+/g, " ");
+    if (title.length > 500) { new Notice("Select a shorter task title (up to 500 characters)."); return; }
+    if (!this.store.snapshot || this.store.offline) await this.store.refresh();
+    const list = this.store.snapshot && defaultDestination(this.store.snapshot, this.app.loadLocalStorage("pending-tasks:view"));
+    if (!list) { new Notice(this.store.error || "Connect to a writable Pending list first."); return; }
+    new QuickAdd(this.app, this.store, list, "", "embeds", {
+      title, saved: (id, replace) => {
+        linkSource(this.app, this.store, id, file.path);
+        if (view.file !== file || view.editor !== editor || editor.getRange(from, to) !== text) {
+          new Notice("Task saved. The note changed, so use Copy inline reference to insert the link.");
+          return;
+        }
+        editor.replaceRange((replace ? "" : text + " ") + inlineReference(id), from, to);
+      },
+    }).open();
+  }
+
+  private async insertEmbed(insert: (markdown: string) => void, inline: boolean): Promise<void> {
     if (!this.store.snapshot) await this.store.refresh();
     if (!this.store.snapshot) {
       new Notice(this.store.error || "Add a Pending API key in Settings → Pending.");
       return;
     }
-    new EmbedPicker(this.app, this.store.snapshot, (reference) => insert(markdownReference(reference))).open();
+    new EmbedPicker(this.app, this.store.snapshot, (reference) => insert(inline ? inlineReference(reference.id) : markdownReference(reference)), inline).open();
   }
 }

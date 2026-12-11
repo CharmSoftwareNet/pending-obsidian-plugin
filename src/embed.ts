@@ -1,10 +1,10 @@
-import { App, FuzzySuggestModal, MarkdownRenderChild } from "obsidian";
+import { App, setIcon, FuzzySuggestModal, MarkdownRenderChild } from "obsidian";
 import type { Snapshot } from "./api";
-import { workspaceNavigation } from "./navigation";
-import { type Reference } from "./references";
+import { listPaths, workspaceNavigation } from "./navigation";
+import { queryTasks, type Reference } from "./references";
 import type { PendingStore } from "./store";
-import type { TaskFilter } from "./task-filters";
-import { iconButton, renderList, renderTask, status } from "./ui";
+import { smartViews, type TaskFilter } from "./task-filters";
+import { iconButton, renderTaskTree, renderTaskFilter, renderList, renderTask, status } from "./ui";
 
 export class PendingEmbed extends MarkdownRenderChild {
   private taskFilter: TaskFilter = "incomplete";
@@ -14,13 +14,14 @@ export class PendingEmbed extends MarkdownRenderChild {
     private readonly store: PendingStore, private readonly reference: Reference,
   ) {
     super(element);
+    if (reference.type === "view") this.taskFilter = reference.status ?? "incomplete";
   }
 
   onload(): void {
     this.containerEl.addClass("pending-embed");
     this.register(this.store.appearance.bind(this.containerEl, "embeds"));
     this.register(this.store.subscribe(() => this.render()));
-    if (!this.store.snapshot) void this.store.refresh();
+    if (!this.store.snapshot || this.store.offline) void this.store.refresh();
     this.render();
   }
 
@@ -29,6 +30,21 @@ export class PendingEmbed extends MarkdownRenderChild {
     containerEl.empty();
     const snapshot = store.snapshot;
     if (!snapshot && store.loading && !store.error) { status(containerEl, store); return; }
+    if (snapshot && reference.type === "view") {
+      if (store.error) status(containerEl, store);
+      const paths = listPaths(workspaceNavigation(snapshot).containers);
+      const header = containerEl.createDiv({ cls: "pending-list-header" });
+      const heading = header.createEl("h4", { cls: "pending-list-heading" });
+      const view = smartViews[reference.id];
+      setIcon(heading.createSpan(), view.icon);
+      const priority = reference.priority === undefined ? "" : ["No", "Low", "Medium", "High"][reference.priority] + " priority";
+      heading.createSpan({ text: [view.label, priority, reference.tag, reference.search, reference.list && (paths.get(reference.list) ?? "Unavailable list")].filter(Boolean).join(" · ") });
+      const actions = header.createDiv({ cls: "pending-list-actions" });
+      renderTaskFilter(actions, this.taskFilter, filter => { this.taskFilter = filter; this.render(); });
+      iconButton(actions, "refresh-cw", "Refresh Pending embed", () => void store.refresh()).disabled = store.loading;
+      renderTaskTree(containerEl, queryTasks(snapshot.tasks, reference, paths), this.taskFilter, snapshot, store, this.app, {}, paths);
+      return;
+    }
     const list = reference.type === "list"
       ? snapshot?.containers.find((item) => item.id === reference.id && item.container_type === "list")
       : null;
@@ -66,31 +82,27 @@ type Choice = Reference & { label: string };
 export class EmbedPicker extends FuzzySuggestModal<Choice> {
   private readonly choices: Choice[];
 
-  constructor(app: App, snapshot: Snapshot, private readonly insert: (reference: Reference) => void) {
+  constructor(app: App, snapshot: Snapshot, private readonly insert: (reference: Reference) => void, inline = false) {
     super(app);
-    this.setPlaceholder("Find a Pending task or list");
+    this.setPlaceholder(inline ? "Find a Pending task" : "Find a Pending task, list or view");
     const { containers: navigable } = workspaceNavigation(snapshot);
-    const containers = new Map(navigable.map((item) => [item.id, item]));
-    const path = (id: string | null): string => {
-      const names: string[] = [];
-      const visited = new Set<string>();
-      while (id && !visited.has(id)) {
-        visited.add(id);
-        const item = containers.get(id);
-        if (!item) break;
-        names.unshift(item.name);
-        id = item.parent_id;
-      }
-      return names.join(" / ");
-    };
+    const paths = listPaths(navigable);
+    const views: Choice[] = [
+      { type: "view", id: "today", label: "View · Today" },
+      { type: "view", id: "upcoming", label: "View · Upcoming" },
+      { type: "view", id: "all", label: "View · All tasks" },
+      { type: "view", id: "all", priority: 3, label: "View · High priority" },
+    ];
     this.choices = [
+      ...views,
       ...navigable.filter((item) => item.container_type === "list")
-        .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${path(item.id)}` })),
+        .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${paths.get(item.id)}` })),
       ...snapshot.tasks.map((item): Choice => ({
         type: "task", id: item.id,
-        label: ["Task", item.title, path(item.container_id)].filter(Boolean).join(" · "),
+        label: ["Task", item.title, paths.get(item.container_id ?? "")].filter(Boolean).join(" · "),
       })),
     ];
+    if (inline) this.choices = this.choices.filter(item => item.type === "task");
   }
 
   getItems(): Choice[] { return this.choices; }

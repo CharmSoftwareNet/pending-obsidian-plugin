@@ -1,3 +1,5 @@
+import { sourceNote } from "./source-notes";
+import { priorityMark } from "./priority";
 import { pendingIcon } from "./brand";
 import { QuickAdd } from "./quick-add";
 import { artwork } from "./artwork";
@@ -7,7 +9,7 @@ import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, type Container, type Snapshot, type Task } from "./api";
 import { completionCheckbox } from "./completion";
 import { ordered } from "./navigation";
-import { markdownReference, type Reference } from "./references";
+import { inlineReference, markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { TaskEditor } from "./task-editor";
 import { groupVisibleTasks, localDay, taskFilters, type TaskFilter } from "./task-filters";
@@ -180,7 +182,9 @@ export function renderTask(
   const metadata = title.createSpan({ cls: "pending-metadata" });
   const detail = (icon: string, label: string, cls = "") => {
     const part = metadata.createSpan({ cls });
-    setIcon(part.createSpan({ cls: "pending-leading-icon" }), icon);
+    const mark = part.createSpan({ cls: "pending-leading-icon" });
+    if (icon === "zap" && task.priority) priorityMark(mark, task.priority);
+    else setIcon(mark, icon);
     part.createSpan({ text: label });
   };
   if (options.location) detail("list", options.location);
@@ -207,6 +211,12 @@ export function renderTask(
       if (list && canWrite(snapshot, list)) actions.addItem((item) => item.setTitle("Add subtask").setIcon("list-plus")
         .onClick(() => new TaskEditor(app, store, snapshot, { list, parent: task }, row).open()));
     }
+    const openSource = sourceNote(app, store, task.id);
+    if (openSource) actions.addItem(item => item.setTitle("Open source note").setIcon("file-text").onClick(openSource));
+    actions.addItem(item => item.setTitle("Copy inline reference").setIcon("text-cursor").onClick(() => {
+      void navigator.clipboard.writeText(inlineReference(task.id)).then(() => new Notice("Inline reference copied."),
+        () => new Notice("Use Pending: Insert inline task reference instead."));
+    }));
     actions.addItem((item) => item.setTitle("Copy task embed").setIcon("link")
       .onClick(() => copyReference({ type: "task", id: task.id })));
     actions.addItem((item) => item.setTitle("Open in Pending").setIcon("external-link")

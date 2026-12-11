@@ -111,7 +111,7 @@ export class PendingView extends ItemView {
       event.stopPropagation();
     });
     this.register(this.store.subscribe(() => this.render()));
-    if (!this.store.snapshot) void this.store.refresh();
+    if (!this.store.snapshot || this.store.offline) void this.store.refresh();
     this.render();
   }
 
@@ -231,7 +231,7 @@ export class PendingView extends ItemView {
     const current = this.selectedTask;
     if (current && !this.editor?.saving) {
       const latest = snapshot.tasks.find((item) => item.id === current.id);
-      if (!latest || (this.editor && !canWrite(snapshot, latest))) this.closeDetails();
+      if (!latest || (this.editor && !store.offline && !canWrite(snapshot, latest))) this.closeDetails();
       else if (latest.version !== current.version && !this.editor?.dirty) this.showDetails({ task: latest });
     }
     nav.empty();
@@ -337,7 +337,7 @@ export class PendingView extends ItemView {
       results.toggleClass("hide-task-fields", (layout === "list" || layout === "kanban") && !settings.fields);
       const matches = tasksForView(folder ? tasks.filter((task) => scope.has(task.container_id ?? "")) : tasks,
         folder ? "all" : this.selected, today, this.search, this.sort, paths)
-        .filter(task => !datedView || settings.overdue || task.scheduled!.date >= today);
+        .filter(task => layout === "calendar" || !datedView || settings.overdue || task.scheduled!.date >= today);
       const options = { select: (task: Task) => this.showDetails({ task }), selectedId: this.selectedTask?.id };
       if (layout !== "list") {
         renderCards(results, layout, this.selected, list, matches, filter, snapshot, store, this.app, options,
