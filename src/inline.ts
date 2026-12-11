@@ -1,7 +1,8 @@
 import { syntaxTree } from "@codemirror/language";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { editorLivePreviewField, MarkdownRenderChild, type App } from "obsidian";
+import { editorLivePreviewField, MarkdownRenderChild, setIcon, type App } from "obsidian";
 import { canWrite } from "./api";
+import { scheduleLabel } from "./task-filters";
 import { inlineId } from "./references";
 import { completionCheckbox } from "./completion";
 import { TaskEditor } from "./task-editor";
@@ -29,6 +30,18 @@ function mount(app: App, store: PendingStore, host: HTMLElement, id: string) {
       else if (!store.offline) window.open(store.taskUrl(id), "_blank", "noopener,noreferrer");
     };
     button.disabled = store.offline;
+    if (task.scheduled) {
+      const { date, time, timezone } = task.scheduled;
+      const label = scheduleLabel(task.scheduled);
+      const kind = task.recurrence && task.stage_category !== "done" ? "Next occurrence" : "Scheduled";
+      const when = host.createEl("time", { cls: "pending-inline-date", attr: {
+        datetime: time ? date + "T" + time : date,
+        title: [kind, date, time?.slice(0, 5), time && timezone].filter(Boolean).join(" "),
+        "aria-label": kind + " " + label,
+      } });
+      setIcon(when.createSpan({ attr: { "aria-hidden": "true" } }), task.recurrence ? "repeat" : "calendar");
+      when.createSpan({ text: label });
+    }
   };
   const unsubscribe = store.subscribe(render);
   if (!store.snapshot && !store.error) queueMicrotask(() => void store.refreshIfActive());

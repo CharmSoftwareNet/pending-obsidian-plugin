@@ -681,7 +681,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 
 .pending-inline {
   display: inline-flex; align-items: center; gap: .32em; vertical-align: middle;
-  max-width: 100%; padding: 0 .42em; border-radius: .5em;
+  box-sizing: border-box; max-width: 100%; padding: 0 .42em; border-radius: .5em;
   background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
   border: 1px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
   font-size: .92em; line-height: 1.45;
@@ -692,6 +692,11 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   display: block; height: auto; padding: 0; border: 0; box-shadow: none; font: inherit;
   color: var(--text-normal); background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.pending-inline-date {
+  display: inline-flex; align-items: center; gap: .2em; flex: none;
+  white-space: nowrap; color: var(--text-muted); font-size: .88em;
+}
+.pending-inline-date > span:first-child { display: inline-flex; --icon-size: 1em; }
 .pending-inline button:hover { text-decoration: underline; }
 .pending-inline button.is-done { text-decoration: line-through; color: var(--text-muted); }
 .pending-embed:has(> .pending-list-header) { background: var(--pending-paper); padding: 12px; }
