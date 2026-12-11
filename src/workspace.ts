@@ -76,6 +76,7 @@ export class PendingView extends ItemView {
   private readonly favorites = new Set<string>();
   private quickDestination?: string;
   private nav!: HTMLElement;
+  private browserLink!: HTMLAnchorElement;
   private center!: HTMLElement;
   private details!: HTMLElement;
   private editor?: TaskForm;
@@ -99,7 +100,15 @@ export class PendingView extends ItemView {
     const root = this.contentEl;
     root.addClass("pending-workspace");
     this.register(this.store.appearance.bind(root, "workspace"));
-    this.nav = root.createEl("nav", { cls: "pending-tree", attr: { "aria-label": "Pending navigation" } });
+    const sidebar = root.createEl("nav", { cls: "pending-tree", attr: { "aria-label": "Pending navigation" } });
+    this.nav = sidebar.createDiv({ cls: "pending-tree-scroll" });
+    const footer = sidebar.createDiv({ cls: "pending-tree-footer" });
+    this.browserLink = footer.createEl("a", {
+      href: this.store.workspaceUrl,
+      attr: { target: "_blank", rel: "noopener noreferrer" },
+    });
+    leadingIcon(this.browserLink, "external-link");
+    this.browserLink.createSpan({ text: "Open Pending in browser" });
     this.center = root.createEl("section", { cls: "pending-center" });
     this.details = root.createEl("aside", { cls: "pending-details pending-task-editor-modal",
       attr: { "aria-label": "Task details" } });
@@ -198,6 +207,7 @@ export class PendingView extends ItemView {
   private render(resetScroll = false): void {
     const { center, nav, store, contentEl: root } = this;
     const snapshot = store.snapshot;
+    this.browserLink.href = store.workspaceUrl;
     const navScroll = nav.scrollTop;
     const listScroll = resetScroll ? 0 : center.querySelector(".pending-results")?.scrollTop ?? 0;
     if (!snapshot) {

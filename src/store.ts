@@ -1,7 +1,7 @@
 import { OfflineCache } from "./offline";
 import { localDay } from "./task-filters";
 import { Appearance } from "./appearance";
-import { describeError, PendingApi, PendingError, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
+import { describeError, PendingApi, PendingError, productionOrigin, verifyOrigin, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
 export class PendingStore {
   readonly appearance = new Appearance();
@@ -13,12 +13,17 @@ export class PendingStore {
   private lastDay = "";
   private api: PendingApi | null = null;
   private connection = "";
+  private origin = productionOrigin;
   private reading: Promise<void> | null = null;
   private writing = false;
   private readonly listeners = new Set<() => void>();
 
   get connected(): boolean {
     return this.api !== null;
+  }
+
+  get workspaceUrl(): string {
+    return this.origin + "/app/";
   }
 
   taskUrl(id: string): string {
@@ -73,6 +78,7 @@ export class PendingStore {
   }
 
   configure(origin: string, token: string): void {
+    this.origin = verifyOrigin(origin);
     const connection = token ? `${origin}\n${token}` : "";
     if (connection === this.connection && token) return;
     if (this.connection || !connection) this.cache?.clear();

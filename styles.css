@@ -156,10 +156,42 @@
 
 .pending-tree {
   flex: 0 0 clamp(224px, 22%, 286px);
-  padding: 8px 12px 12px;
+  display: flex;
+  flex-direction: column;
   border-inline-end: 1px solid var(--divider-color);
   background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.pending-tree-scroll {
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
+  padding: 8px 12px;
+}
+
+.pending-tree-footer {
+  flex: none;
+  padding: 4px 12px;
+  border-block-start: 1px solid var(--divider-color);
+}
+
+.pending-tree-footer a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--pending-muted);
+  font-size: var(--font-ui-small);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+}
+
+.pending-tree-footer a:hover,
+.pending-tree-footer a:focus-visible {
+  color: var(--pending-accent);
+  background: var(--pending-soft);
 }
 
 .pending-workspace:not(.is-collapsed) .pending-show-lists,
@@ -606,6 +638,7 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   .pending-task-row:not(:hover, :focus-within, .is-selected) .pending-row-actions { opacity: .7; }
 }
 
+.pending-tree-footer a:focus-visible,
 .pending-tree .pending-tree-row:focus-visible,
 .pending-task-row button.pending-task-name:focus-visible,
 .pending-icon-button:focus-visible,
