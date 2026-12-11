@@ -1,4 +1,4 @@
-import type { Task } from "./api";
+import type { Schedule, Task } from "./api";
 
 export const taskFilters = {
   incomplete: { label: "Incomplete", icon: "circle" },
@@ -45,6 +45,14 @@ export type TaskSort = keyof typeof sortChoices;
 export function localDay(date = new Date()): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+export function scheduleLabel({ date, time }: Schedule, today = localDay()): string {
+  const day = date === today ? "Today" : new Date(date + "T12:00:00Z").toLocaleDateString(undefined, {
+    timeZone: "UTC", month: "short", day: "numeric",
+    year: date.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined,
+  });
+  return time ? day + " " + time.slice(0, 5) : day;
 }
 
 export function tasksForView(tasks: Task[], view: string, today: string,

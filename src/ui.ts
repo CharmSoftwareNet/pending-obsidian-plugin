@@ -12,7 +12,7 @@ import { ordered } from "./navigation";
 import { inlineReference, markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { TaskEditor } from "./task-editor";
-import { groupVisibleTasks, localDay, taskFilters, type TaskFilter } from "./task-filters";
+import { groupVisibleTasks, localDay, scheduleLabel, taskFilters, type TaskFilter } from "./task-filters";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
   const button = parent.createEl("button", {
@@ -189,11 +189,8 @@ export function renderTask(
   };
   if (options.location) detail("list", options.location);
   if (task.scheduled) {
-    const { date, time } = task.scheduled;
     const today = localDay();
-    const label = date === today ? "Today" : new Date(date + "T12:00:00").toLocaleDateString(undefined,
-      { month: "short", day: "numeric", year: date.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined });
-    detail("calendar", time ? label + " " + time.slice(0, 5) : label, !done && date < today ? "is-overdue" : "");
+    detail("calendar", scheduleLabel(task.scheduled, today), !done && task.scheduled.date < today ? "is-overdue" : "");
   }
   if (task.priority) detail("zap", ["", "Low", "Medium", "High"][task.priority], "priority-" + task.priority);
   if (task.recurrence) detail("repeat", task.recurrence.phrase || "Repeats");
