@@ -32,17 +32,30 @@ export function welcomeScreen(parent: HTMLElement, app: App, workspaceUrl: strin
   const heading = guide.createEl("h1");
   setIcon(heading.createSpan({ cls: "pending-brand", attr: { "aria-hidden": "true" } }), pendingIcon);
   heading.createSpan({ text: "Welcome to Pending!" });
-  guide.createEl("p", { cls: "pending-welcome-intro", text:
-    "Bring your lists into this vault. Turn a line from a meeting note into a task, or check it off right where you wrote it." });
+  guide.createEl("p", { cls: "pending-welcome-intro", text: "Bring your Pending lists into this vault." });
 
   const steps = guide.createEl("ol");
+  const account = steps.createEl("li");
+  account.createEl("h2", { text: "Start with your Pending account" });
+  const access = account.createEl("p");
+  const apiSettings = new URL("?settings=api", workspaceUrl);
+  const accountLink = (path: string, text: string) => {
+    const url = new URL(path, workspaceUrl);
+    url.searchParams.set("next", apiSettings.pathname + apiSettings.search);
+    access.createEl("a", { text, href: url.href, attr: { target: "_blank", rel: "noopener noreferrer" } });
+  };
+  accountLink("/accounts/register/", "Create an account");
+  access.appendText(" if you’re new to Pending, or ");
+  accountLink("/accounts/login/", "sign in");
+  access.appendText(" if you already have one.");
+
   const create = steps.createEl("li");
   create.createEl("h2", { text: "Choose your lists in Pending" });
   create.createEl("p", { text:
     "In API settings, choose Create and name your key “Obsidian”. Select the folders or lists you want in this vault. Choose Read/write to edit tasks, or Read to view them." });
   create.createEl("p", { text:
     "Choose an expiration, then select Create and Copy key. Pending shows the key only once." });
-  const link = create.createEl("a", { cls: "pending-welcome-link", href: new URL("?settings=api", workspaceUrl).href,
+  const link = create.createEl("a", { cls: "pending-welcome-link", href: apiSettings.href,
     attr: { target: "_blank", rel: "noopener noreferrer" } });
   setIcon(link.createSpan({ attr: { "aria-hidden": "true" } }), "external-link");
   link.createSpan({ text: "Open API settings in Pending" });
