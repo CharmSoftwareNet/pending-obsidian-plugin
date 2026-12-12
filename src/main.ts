@@ -1,4 +1,5 @@
 import { InlineTask, liveReferences } from "./inline";
+import { showConnectionNotice } from "./connection-prompt";
 import { linkSource, updateSources } from "./source-notes";
 import { defaultDestination } from "./capture";
 import { QuickAdd } from "./quick-add";
@@ -141,6 +142,7 @@ export default class PendingPlugin extends Plugin {
     const from = editor.getCursor("from"), to = editor.getCursor("to");
     const text = editor.getRange(from, to);
     if (!file || !text.trim()) return;
+    if (!this.store.connected) { showConnectionNotice(this.app); return; }
     const title = text.trim().replace(/\s+/g, " ");
     if (title.length > 500) { new Notice("Select a shorter task title (up to 500 characters)."); return; }
     if (!this.store.snapshot || this.store.offline) await this.store.refresh();
@@ -165,9 +167,10 @@ export default class PendingPlugin extends Plugin {
   }
 
   private async insertEmbed(insert: (markdown: string) => void, inline: boolean): Promise<void> {
+    if (!this.store.connected) { showConnectionNotice(this.app); return; }
     if (!this.store.snapshot) await this.store.refresh();
     if (!this.store.snapshot) {
-      new Notice(this.store.error || "Add a Pending API key in Settings → Pending.");
+      new Notice(this.store.error || "Couldn’t load Pending tasks.");
       return;
     }
     new EmbedPicker(this.app, this.store.snapshot, (reference) => insert(inline ? inlineReference(reference.id) : markdownReference(reference)), inline).open();

@@ -1,4 +1,5 @@
 import { App, setIcon, FuzzySuggestModal, MarkdownRenderChild } from "obsidian";
+import { connectionPrompt } from "./connection-prompt";
 import type { Snapshot } from "./api";
 import { listPaths, workspaceNavigation } from "./navigation";
 import { queryTasks, type Reference } from "./references";
@@ -29,6 +30,10 @@ export class PendingEmbed extends MarkdownRenderChild {
   private render(): void {
     const { containerEl, store, reference } = this;
     containerEl.empty();
+    if (!store.connected) {
+      connectionPrompt(containerEl, this.app);
+      return;
+    }
     const snapshot = store.snapshot;
     containerEl.toggleClass("is-compact", reference.type !== "task" &&
       readOptions(reference.id, "list", this.app.loadLocalStorage(viewOptionsKey(reference.id, "list"))).compact);

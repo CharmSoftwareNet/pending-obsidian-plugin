@@ -32,7 +32,7 @@ export function status(parent: HTMLElement, store: PendingStore): void {
     return;
   }
   const message = store.error
-    || (store.loading ? "Loading Pending…" : "Add a Pending API key in Settings → Pending.");
+    || "Loading Pending…";
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });
 }
 

@@ -5,6 +5,7 @@ import { canWrite } from "./api";
 import { scheduleLabel } from "./task-filters";
 import { inlineId } from "./references";
 import { completionCheckbox } from "./completion";
+import { settingsButton } from "./connection-prompt";
 import { TaskEditor } from "./task-editor";
 import type { PendingStore } from "./store";
 
@@ -15,6 +16,11 @@ function mount(app: App, store: PendingStore, host: HTMLElement, id: string) {
     const data = store.snapshot;
     const task = data?.tasks.find(item => item.id === id);
     host.empty();
+    if (!store.connected) {
+      host.title = "Add your API key to connect to Pending.";
+      settingsButton(host, app);
+      return;
+    }
     if (!data || !task) {
       host.setText(store.loading ? "Pending…" : "Task unavailable");
       host.title = store.error || "Check access to this task in Pending.";

@@ -672,6 +672,21 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   font-size: var(--font-ui-small);
 }
 
+.pending-connection-prompt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px;
+}
+.pending-embed .pending-connection-prompt { padding-inline-end: var(--pending-edit-space); }
+button.pending-settings-button, .pending-inline button.pending-settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pending-settings-button > span:first-child { display: inline-flex; --icon-size: 1em; }
+
 .pending-embed {
   /* Leave the top-right corner free for Obsidian's edit-block button. */
   --pending-edit-space: max(36px, var(--size-4-10, 40px));

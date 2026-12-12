@@ -14,6 +14,7 @@ import { ListPicker, QuickAdd } from "./quick-add";
 import { localDay, readTaskFilter, smartViews, sortChoices, tasksForView,
   type SmartView, type TaskFilter, type TaskSort } from "./task-filters";
 import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status } from "./ui";
+import { connectionPrompt } from "./connection-prompt";
 
 export const pendingViewType = "pending-workspace";
 export async function openPendingSidebar(app: App): Promise<void> {
@@ -217,7 +218,12 @@ export class PendingView extends ItemView {
       this.search = "";
       nav.empty();
       center.empty();
-      root.toggleClass("is-starting", store.loading && !store.error);
+      root.toggleClass("is-starting", !store.connected || (store.loading && !store.error));
+      if (!store.connected) {
+        connectionPrompt(center, this.app);
+        this.lastSnapshot = null;
+        return;
+      }
       status(center, store);
       if (store.loading && !store.error) return;
       const retry = iconButton(center, "refresh-cw", "Refresh Pending", () => { void store.refresh(); });
