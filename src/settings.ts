@@ -1,5 +1,5 @@
 import { readAppearance, type AppearanceSettings, type Surface, type Theme } from "./appearance";
-import { App, Notice, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import { describeError, productionOrigin, verifyOrigin } from "./api";
 import type PendingPlugin from "./main";
 
@@ -11,6 +11,25 @@ export interface ConnectionSettings {
 export type PluginSettings = ConnectionSettings & AppearanceSettings;
 export const defaultSettings: PluginSettings = { origin: productionOrigin, secretId: "", ...readAppearance() };
 
+export function savePastedKey(app: Pick<App, "secretStorage" | "loadLocalStorage" | "saveLocalStorage">,
+  origin: string, value: string): string {
+  const key = value.trim();
+  if (!key) throw new Error("Paste your Pending API key to connect.");
+  // Remember which secret this plugin owns on this device, even after disconnecting.
+  const slot = "pending-tasks:api-key:" + origin;
+  const id: unknown = app.loadLocalStorage(slot);
+  if (typeof id === "string" && /^pending-api-key(-[0-9]+)?$/.test(id)) {
+    app.secretStorage.setSecret(id, key);
+    return id;
+  }
+  const occupied = new Set(app.secretStorage.listSecrets());
+  let next = "pending-api-key";
+  for (let suffix = 2; occupied.has(next); suffix++) next = "pending-api-key-" + suffix;
+  app.saveLocalStorage(slot, next);
+  app.secretStorage.setSecret(next, key);
+  return next;
+}
+
 export class PendingSettings extends PluginSettingTab {
   constructor(app: App, private readonly plugin: PendingPlugin) {
     super(app, plugin);
@@ -21,7 +40,8 @@ export class PendingSettings extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl).setName("Connection").setHeading();
     let origin = this.plugin.settings.origin;
-    let secretId = this.plugin.settings.secretId;
+    const { secretId } = this.plugin.settings;
+    const hasKey = Boolean(secretId && this.app.secretStorage.getSecret(secretId));
     new Setting(containerEl)
       .setName("Server URL")
       .setDesc("Use the server where you created the API key.")
@@ -29,24 +49,30 @@ export class PendingSettings extends PluginSettingTab {
         text.setValue(origin).onChange((value) => { origin = value; });
         text.inputEl.setAttribute("aria-label", "Server URL");
       });
-    new Setting(containerEl)
+    let input: HTMLInputElement;
+    const keyRow = new Setting(containerEl)
       .setName("Pending API key")
-      .setDesc("Create a key in Pending → Settings → API. Select read/write for the lists you want to edit.")
-      .addComponent((element) => new SecretComponent(this.app, element)
-        .setValue(secretId)
-        .onChange((value) => { secretId = value ?? ""; }));
-    new Setting(containerEl).addButton((button) => button
-      .setButtonText("Save connection")
+      .setDesc(hasKey ? "This vault already has a key. Paste a new one to replace it."
+        : "Paste the key you created in Pending to connect this vault.")
+      .addText(text => {
+        input = text.inputEl;
+        input.type = "password";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", "Pending API key");
+        text.setPlaceholder(hasKey ? "Paste replacement key" : "Paste API key");
+      });
+    keyRow.addButton(button => button
+      .setButtonText(hasKey ? "Replace key" : "Connect")
       .setCta()
       .onClick(async () => {
         button.setDisabled(true);
         try {
           const verifiedOrigin = verifyOrigin(origin);
-          if (verifiedOrigin !== this.plugin.settings.origin
-              && secretId && secretId === this.plugin.settings.secretId) {
-            throw new Error("Select a different API key when changing servers.");
-          }
-          await this.plugin.saveConnection({ origin: verifiedOrigin, secretId });
+          const selected = savePastedKey(this.app, verifiedOrigin, input.value);
+          await this.plugin.saveConnection({ origin: verifiedOrigin, secretId: selected });
+          input.value = "";
+          this.display();
           new Notice("Pending connection saved.");
         } catch (error) {
           new Notice(describeError(error));
@@ -54,6 +80,19 @@ export class PendingSettings extends PluginSettingTab {
           button.setDisabled(false);
         }
       }));
+    if (secretId) {
+      new Setting(containerEl).addButton(button => button.setButtonText("Disconnect").onClick(async () => {
+        button.setDisabled(true);
+        try {
+          await this.plugin.saveConnection({ origin: this.plugin.settings.origin, secretId: "" });
+          this.display();
+        } catch (error) {
+          new Notice(describeError(error));
+        } finally {
+          button.setDisabled(false);
+        }
+      }));
+    }
 
     new Setting(containerEl).setName("Appearance").setHeading();
     const theme = (key: Surface, label: string) => {

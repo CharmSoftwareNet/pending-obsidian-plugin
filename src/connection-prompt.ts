@@ -63,7 +63,7 @@ export function welcomeScreen(parent: HTMLElement, app: App, workspaceUrl: strin
   const connect = steps.createEl("li");
   connect.createEl("h2", { text: "Connect this vault" });
   connect.createEl("p", { text:
-    "Open Pending settings below. Next to Pending API key, choose Link, then Add secret. Paste and save your key, select it, and choose Save connection." });
+    "Open Pending settings below. Paste your API key and choose Connect." });
   settingsButton(connect, app);
 }
 
