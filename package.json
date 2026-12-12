@@ -2,6 +2,7 @@
   "name": "pending-obsidian",
   "version": "0.10.6",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
