@@ -1,12 +1,14 @@
 # Pending for Obsidian
 
-## What it is
-
 Pending brings the folders, lists, and tasks from your [Pending account](https://pending.win) into Obsidian. Plan your day in the workspace, turn a line from a meeting note into a task, or check it off right beside the paragraph that gave it context. The plugin is in beta for desktop and Android.
 
 ## How to get started
 
 You’ll need a Pending account and Obsidian 1.11.4 or newer.
+
+### Install from Community plugins
+
+Pending doesn’t have a community-directory listing yet. Once it’s listed, open **Settings → Community plugins → Browse**, search for **Pending** by **Charm Software**, then select **Install → Enable**. You can also browse the [Obsidian community directory](https://community.obsidian.md/).
 
 ### Install manually
 
@@ -16,14 +18,10 @@ You’ll need a Pending account and Obsidian 1.11.4 or newer.
 
 To update a manual installation, replace those same three files and reload Obsidian. Keep the rest of the folder to preserve your settings.
 
-### Install from Community plugins
-
-Pending doesn’t have a community-directory listing yet. Once it’s listed, open **Settings → Community plugins → Browse**, search for **Pending** by **Charm Software**, then select **Install → Enable**. You can also browse the [Obsidian community directory](https://community.obsidian.md/).
-
 ### Connect your lists
 
-1. In Pending, open **Settings → API** and create a key for the folders and lists you want in Obsidian. Give the key read/write access to any list you want to edit.
-2. In Obsidian, open **Settings → Pending → Connection**. Keep the default server URL, `https://pending.win`, if that’s where you created your key.
+1. Open [Pending’s API settings](https://pending.win/app/?settings=api) and create a key for the folders and lists you want in Obsidian. Give the key read/write access to any list you want to edit.
+2. In Obsidian, click **Open Pending settings** in the empty workspace, or open **Settings → Pending**. Scroll to **Connection**. Keep the default server URL, `https://pending.win`, if that’s where you created your key.
 3. Under **Pending API key**, save the key in Obsidian’s secret storage, select it, and choose **Save connection**.
 
 Open the workspace using the **Pending** icon in the desktop ribbon or the **Pending** button in an Android note header. The command **Pending: Open Pending** works on either platform.
