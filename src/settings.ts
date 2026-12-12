@@ -1,6 +1,7 @@
 import { readAppearance, type AppearanceSettings, type Surface, type Theme } from "./appearance";
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import { describeError, productionOrigin, verifyOrigin } from "./api";
+import { apiKeySetupUrl } from "./connection-prompt";
 import type PendingPlugin from "./main";
 
 export interface ConnectionSettings {
@@ -62,6 +63,12 @@ export class PendingSettings extends PluginSettingTab {
         input.setAttribute("aria-label", "Pending API key");
         text.setPlaceholder(hasKey ? "Paste replacement key" : "Paste API key");
       });
+    keyRow.descEl.appendText(" ");
+    keyRow.descEl.createEl("a", {
+      text: "Create API key in Pending",
+      href: apiKeySetupUrl(this.plugin.settings.origin).href,
+      attr: { target: "_blank", rel: "noopener noreferrer" },
+    });
     keyRow.addButton(button => button
       .setButtonText(hasKey ? "Replace key" : "Connect")
       .setCta()
