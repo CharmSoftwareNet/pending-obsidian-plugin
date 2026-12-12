@@ -1883,6 +1883,8 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
 }
 
 .pending-workspace button.pending-options-trigger {
+  align-self: stretch;
+  height: auto;
   gap: 6px;
   padding: 5px 8px;
   border: 1px solid var(--pending-line);
