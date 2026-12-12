@@ -75,5 +75,14 @@ export class PendingSettings extends PluginSettingTab {
     };
     theme("workspace", "Workspace");
     theme("embeds", "Note embeds");
+
+    new Setting(containerEl).setName("Support").setHeading();
+    const support = containerEl.createEl("p");
+    support.appendText("Found a problem with the plugin? ");
+    support.createEl("a", {
+      text: "Report an issue on GitHub",
+      href: "https://github.com/CharmSoftwareNet/pending-obsidian-plugin/issues/new",
+      attr: { target: "_blank", rel: "noopener noreferrer" },
+    });
   }
 }
