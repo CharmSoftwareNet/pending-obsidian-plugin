@@ -2,6 +2,8 @@
 
 Pending brings the folders, lists, and tasks from your [Pending account](https://pending.win) into Obsidian. Plan your day in the workspace, turn a line from a meeting note into a task, or check it off right beside the paragraph that gave it context. The plugin is in beta for desktop and Android.
 
+The plugin is free for personal use and for use at work. Selling or redistributing copies requires Charm Software’s prior written permission, except for the internal deployment and copying allowed by the [plugin license](LICENSE).
+
 ## How to get started
 
 You’ll need a Pending account and Obsidian 1.11.4 or newer.
