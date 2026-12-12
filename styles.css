@@ -697,6 +697,68 @@ button.pending-settings-button, .pending-inline button.pending-settings-button {
 }
 .pending-settings-button > span:first-child { display: inline-flex; --icon-size: 1em; }
 
+.pending-welcome {
+  display: flex;
+  flex: 1;
+  overflow: auto;
+  padding: clamp(16px, 5cqw, 64px);
+  padding-bottom: max(24px, var(--safe-area-inset-bottom, 0px));
+  background: radial-gradient(ellipse at top, var(--pending-soft), transparent 65%);
+}
+.pending-welcome-guide {
+  box-sizing: border-box;
+  width: min(100%, 38rem);
+  margin: auto;
+  padding: clamp(18px, 4cqw, 40px);
+  border: 1px solid var(--pending-line);
+  border-radius: 16px;
+  background: var(--pending-surface);
+  color: var(--pending-ink);
+  line-height: 1.5;
+}
+.pending-welcome-guide h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
+  font-size: clamp(1.5rem, 5cqw, 2.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.pending-welcome-guide h1 .pending-brand { display: flex; flex: none; }
+.pending-welcome-guide h1 svg { width: 1.15em; height: 1.15em; }
+.pending-welcome-guide p { margin: 6px 0 0; color: var(--pending-muted); }
+.pending-welcome-guide .pending-welcome-intro { margin: 14px 0 22px; font-size: 1.05em; }
+.pending-welcome-guide ol { margin: 0; padding-inline-start: 1.6em; }
+.pending-welcome-guide li { padding-inline-start: 0.25em; }
+.pending-welcome-guide li::marker { color: var(--pending-accent); font-weight: 700; }
+.pending-welcome-guide li + li { margin-top: 22px; }
+.pending-welcome-guide h2 { margin: 0; font-size: 1.12em; line-height: 1.4; }
+.pending-welcome-guide :is(.pending-welcome-link, .pending-settings-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 7px 13px;
+  min-height: 38px;
+  height: auto;
+  border-radius: var(--input-radius);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  line-height: 1.35;
+}
+.pending-welcome-guide .pending-welcome-link {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  text-decoration: none;
+}
+.pending-welcome-guide .pending-welcome-link:hover { background: var(--interactive-accent-hover); }
+.pending-welcome-link > span:first-child { display: inline-flex; --icon-size: 1em; }
+.pending-welcome-guide :is(a, button):focus-visible { outline: 2px solid var(--pending-accent); outline-offset: 3px; }
+.is-mobile .pending-welcome { padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+
 .pending-embed {
   /* Leave the top-right corner free for Obsidian's edit-block button. */
   --pending-edit-space: max(36px, var(--size-4-10, 40px));

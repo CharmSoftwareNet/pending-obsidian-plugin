@@ -14,7 +14,7 @@ import { ListPicker, QuickAdd } from "./quick-add";
 import { localDay, readTaskFilter, smartViews, sortChoices, tasksForView,
   type SmartView, type TaskFilter, type TaskSort } from "./task-filters";
 import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status } from "./ui";
-import { connectionPrompt } from "./connection-prompt";
+import { welcomeScreen } from "./connection-prompt";
 
 export const pendingViewType = "pending-workspace";
 export async function openPendingSidebar(app: App): Promise<void> {
@@ -220,7 +220,7 @@ export class PendingView extends ItemView {
       center.empty();
       root.toggleClass("is-starting", !store.connected || (store.loading && !store.error));
       if (!store.connected) {
-        connectionPrompt(center, this.app);
+        welcomeScreen(center, this.app, store.workspaceUrl);
         this.lastSnapshot = null;
         return;
       }
