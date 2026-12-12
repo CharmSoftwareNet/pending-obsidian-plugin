@@ -1908,6 +1908,8 @@ button.pending-settings-button, .pending-inline button.pending-settings-button {
 }
 
 .pending-workspace button.pending-options-trigger {
+  align-self: stretch;
+  height: auto;
   gap: 6px;
   padding: 5px 8px;
   border: 1px solid var(--pending-line);
