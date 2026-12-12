@@ -22,7 +22,7 @@ To update a manual installation, replace those same three files and reload Obsid
 
 1. Open [Pending’s API settings](https://pending.win/app/?settings=api) and create a key for the folders and lists you want in Obsidian. Give the key read/write access to any list you want to edit.
 2. In Obsidian, click **Open Pending settings** in the empty workspace, or open **Settings → Pending**. Scroll to **Connection**. Keep the default server URL, `https://pending.win`, if that’s where you created your key.
-3. Under **Pending API key**, paste your key and choose **Connect**. Pending saves it in Obsidian's secret storage. To link a key already saved in this vault, choose **Use saved key**.
+3. Under **Pending API key**, paste your key and choose **Connect**. Pending saves it in Obsidian's secret storage. Each vault uses one key. To change it later, paste the replacement and choose **Replace key**.
 
 Open the workspace using the **Pending** icon in the desktop ribbon or the **Pending** button in an Android note header. The command **Pending: Open Pending** works on either platform.
 
