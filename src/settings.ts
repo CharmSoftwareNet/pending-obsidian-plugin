@@ -19,26 +19,6 @@ export class PendingSettings extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl).setName("Appearance").setHeading();
-    const theme = (key: Surface, label: string) => {
-      new Setting(containerEl).setName(label).addDropdown((dropdown) => dropdown
-        .addOption("pending", "Pending")
-        .addOption("obsidian", "Obsidian")
-        .setValue(this.plugin.settings[key])
-        .onChange(async (value) => {
-          dropdown.setDisabled(true);
-          try {
-            await this.plugin.saveAppearance(key, value as Theme);
-          } catch (error) {
-            dropdown.setValue(this.plugin.settings[key]);
-            new Notice(describeError(error));
-          } finally {
-            dropdown.setDisabled(false);
-          }
-        }));
-    };
-    theme("workspace", "Workspace");
-    theme("embeds", "Note embeds");
     new Setting(containerEl).setName("Connection").setHeading();
     let origin = this.plugin.settings.origin;
     let secretId = this.plugin.settings.secretId;
@@ -74,5 +54,26 @@ export class PendingSettings extends PluginSettingTab {
           button.setDisabled(false);
         }
       }));
+
+    new Setting(containerEl).setName("Appearance").setHeading();
+    const theme = (key: Surface, label: string) => {
+      new Setting(containerEl).setName(label).addDropdown((dropdown) => dropdown
+        .addOption("pending", "Pending")
+        .addOption("obsidian", "Obsidian")
+        .setValue(this.plugin.settings[key])
+        .onChange(async (value) => {
+          dropdown.setDisabled(true);
+          try {
+            await this.plugin.saveAppearance(key, value as Theme);
+          } catch (error) {
+            dropdown.setValue(this.plugin.settings[key]);
+            new Notice(describeError(error));
+          } finally {
+            dropdown.setDisabled(false);
+          }
+        }));
+    };
+    theme("workspace", "Workspace");
+    theme("embeds", "Note embeds");
   }
 }
