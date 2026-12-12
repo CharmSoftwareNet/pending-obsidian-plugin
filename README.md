@@ -1,34 +1,61 @@
 # Pending for Obsidian
 
-Bring your Pending lists into Obsidian and turn lines in your notes into tasks you can check off in place. The plugin is in beta and connects to your [Pending account](https://pending.win).
+## What it is
 
-## Install
+Pending brings the folders, lists, and tasks from your [Pending account](https://pending.win) into Obsidian. Plan your day in the workspace, turn a line from a meeting note into a task, or check it off right beside the paragraph that gave it context. The plugin is in beta for desktop and Android.
 
-Use Obsidian 1.11.4 or newer. Download `main.js`, `manifest.json`, and `styles.css` from the same [GitHub release](https://github.com/CharmSoftwareNet/pending-obsidian-plugin/releases).
+## How to get started
 
-1. Inside your vault, create the folder `.obsidian/plugins/pending-tasks/` and place the three files directly inside it.
-2. Restart Obsidian. Open **Settings → Community plugins**, enable community plugins if prompted, and turn on **Pending**.
-3. To update, replace those three files with the files from the new release and reload Obsidian. Keep the rest of the plugin folder so your settings are preserved.
+You’ll need a Pending account and Obsidian 1.11.4 or newer.
 
-## Connect your lists
+### Install manually
 
-1. Open **Settings → API** in Pending and create an API key. Give it access to the folders and lists you want to see. Choose read/write access for lists you want to edit.
-2. In Obsidian, open **Settings → Pending → Connection**. Leave **Server URL** set to `https://pending.win` if that’s where you created the key.
-3. Under **Pending API key**, store the key in Obsidian’s secret storage and select it. Click **Save connection**.
+1. Open [GitHub Releases](https://github.com/CharmSoftwareNet/pending-obsidian-plugin/releases). From the **Assets** section of a published release, download `main.js`, `manifest.json`, and `styles.css` together.
+2. Open your vault folder. Inside `.obsidian/plugins/`, create a folder named `pending-tasks` and put the three files directly inside it. If `.obsidian` is hidden, turn on **Show hidden files** in your file manager.
+3. Restart Obsidian and open **Settings → Community plugins**. Turn on community plugins if prompted, then enable **Pending** under **Installed plugins**.
 
-Open **Pending** from the desktop ribbon or the Pending button in an Android note header. You can also run **Pending: Open Pending** from the command palette. Browse your folder tree, open **Today** or **Upcoming**, or switch a list between List, Kanban, Calendar, and Grid. Use **Add task** for quick capture.
+To update a manual installation, replace those same three files and reload Obsidian. Keep the rest of the folder to preserve your settings.
 
-## Work from a note
+### Install from Community plugins
 
-- **Capture a new task.** Select a line of text and choose **Create Pending task** from the editor’s context menu, or run **Pending: Create task from selection**. Choose a destination and save. The note gets a live reference to the new task.
-- **Reference an existing task.** Place the cursor in a sentence and run **Pending: Insert inline task reference**. Pick a task to show its title and completion control alongside your text.
-- **Embed a task or list.** Run **Pending: Insert task or list embed** to place an interactive card in the note. Changes you make to a task are saved to Pending with your API key’s permissions.
+Pending doesn’t have a community-directory listing yet. Once it’s listed, open **Settings → Community plugins → Browse**, search for **Pending** by **Charm Software**, then select **Install → Enable**. You can also browse the [Obsidian community directory](https://community.obsidian.md/).
 
-To show today’s incomplete tasks in a daily note or template, paste this block:
+### Connect your lists
+
+1. In Pending, open **Settings → API** and create a key for the folders and lists you want in Obsidian. Give the key read/write access to any list you want to edit.
+2. In Obsidian, open **Settings → Pending → Connection**. Keep the default server URL, `https://pending.win`, if that’s where you created your key.
+3. Under **Pending API key**, save the key in Obsidian’s secret storage, select it, and choose **Save connection**.
+
+Open the workspace using the **Pending** icon in the desktop ribbon or the **Pending** button in an Android note header. The command **Pending: Open Pending** works on either platform.
+
+## Feature showcase
+
+### Plan your day
+
+Open **Today** to see what needs attention, or **Upcoming** to plan ahead. Browse your existing folders and lists and switch a list between List, Kanban, Calendar, and Grid. Filter to incomplete tasks when you want to focus on what’s left.
+
+### Work from a note
+
+- **Turn a sentence into a task.** Select text in a note and run **Pending: Create task from selection**. Quick Add starts with your words. Pick the destination, set a date or priority, and save. Choose **Replace selection** to put the live task in place of the original text.
+- **Mention an existing task.** Run **Pending: Insert inline task reference** to put a task’s title and completion control inside a sentence. Checking it off there updates the task in Pending.
+- **Keep a project list in view.** Run **Pending: Insert task or list embed** to place an interactive task card or list in your note. Choose the Pending or Obsidian appearance for embeds under **Settings → Pending → Appearance**.
+
+**Desktop** · A recurring task card shows its date, priority, and repeat interval. The list below has its own completion filter.
+
+![Obsidian desktop note with a recurring Pending task card and an embedded list filtered to incomplete tasks](assets/screenshots/desktop-note.png)
+
+**Android** · Open a list in the workspace, or capture a task while writing a note.
+
+<p>
+  <img src="assets/screenshots/android-list.png" alt="Pending’s Scratch list on Android, with view controls and an Add task field above Obsidian’s navigation" width="260">
+  <img src="assets/screenshots/android-quick-add.png" alt="Quick Add over an Android note with Check route selected and options for destination, date, priority, and replacing the selection" width="260">
+</p>
+
+### Show today’s tasks in a daily note
+
+Paste this block into a daily note template. Each time you open the note, the embed shows the incomplete tasks in your Pending Today view.
 
 ```pending
 view: today
 status: incomplete
 ```
-
-You can choose the Pending or Obsidian appearance separately for the workspace and note embeds in **Settings → Pending → Appearance**.
