@@ -259,11 +259,21 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   padding: 4px 0 4px 8px;
 }
 
-/* Only the ribbon and sidebar wordmark opt into the two-tone Pending mark. */
+/* Pending navigation controls share the two-tone mark. */
 .pending-brand {
   --pending-diamond: #782ee7;
   --pending-check: #9963de;
   --pending-wordmark: #7029d6;
+}
+
+.is-android .view-header .view-action.pending-note-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding-inline: 6px;
+  color: var(--pending-wordmark);
+  font-size: var(--font-ui-small);
 }
 
 .theme-dark .pending-brand:where(:not(.pending-native, .pending-native *)) {
@@ -671,6 +681,21 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   padding: 6px 14px;
   font-size: var(--font-ui-small);
 }
+
+.pending-connection-prompt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px;
+}
+.pending-embed .pending-connection-prompt { padding-inline-end: var(--pending-edit-space); }
+button.pending-settings-button, .pending-inline button.pending-settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pending-settings-button > span:first-child { display: inline-flex; --icon-size: 1em; }
 
 .pending-embed {
   /* Leave the top-right corner free for Obsidian's edit-block button. */

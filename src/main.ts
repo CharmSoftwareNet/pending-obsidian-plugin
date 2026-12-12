@@ -1,10 +1,11 @@
 import { InlineTask, liveReferences } from "./inline";
+import { showConnectionNotice } from "./connection-prompt";
 import { linkSource, updateSources } from "./source-notes";
 import { defaultDestination } from "./capture";
 import { QuickAdd } from "./quick-add";
 import { OfflineCache } from "./offline";
 import { readAppearance, type Surface, type Theme } from "./appearance";
-import { Notice, Plugin, addIcon, type Editor, type MarkdownFileInfo } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, addIcon, type Editor, type MarkdownFileInfo } from "obsidian";
 import { describeError, verifyOrigin } from "./api";
 import { pendingIcon, pendingIconSvg } from "./brand";
 import { EmbedPicker, PendingEmbed } from "./embed";
@@ -38,6 +39,7 @@ export default class PendingPlugin extends Plugin {
     const ribbon = this.addRibbonIcon(pendingIcon, "Open Pending", open);
     ribbon.addClass("pending-brand");
     this.register(this.store.appearance.bind(ribbon, "workspace"));
+    if (Platform.isAndroidApp) this.registerNoteShortcut(open);
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
     this.addCommand({
       id: "open-sidebar", name: "Open Pending in right sidebar",
@@ -100,6 +102,29 @@ export default class PendingPlugin extends Plugin {
     this.app.workspace.detachLeavesOfType(pendingViewType);
   }
 
+  private registerNoteShortcut(open: () => void): void {
+    const { workspace } = this.app;
+    let owner: MarkdownView | null = null;
+    let clear: (() => void) | undefined;
+    const update = () => {
+      const view = workspace.getActiveViewOfType(MarkdownView);
+      if (view === owner) return;
+      clear?.();
+      clear = undefined;
+      owner = view;
+      if (!view) return;
+      const action = view.addAction(pendingIcon, "Open Pending", open);
+      action.addClass("pending-note-shortcut", "pending-brand");
+      action.createSpan({ text: "Pending" });
+      const unbind = this.store.appearance.bind(action, "workspace");
+      clear = () => { unbind(); action.remove(); };
+    };
+    this.registerEvent(workspace.on("active-leaf-change", update));
+    this.registerEvent(workspace.on("layout-change", update));
+    workspace.onLayoutReady(update);
+    this.register(() => clear?.());
+  }
+
   private saving = Promise.resolve();
 
   private saveSettings(change: Partial<PluginSettings>): Promise<void> {
@@ -141,6 +166,7 @@ export default class PendingPlugin extends Plugin {
     const from = editor.getCursor("from"), to = editor.getCursor("to");
     const text = editor.getRange(from, to);
     if (!file || !text.trim()) return;
+    if (!this.store.connected) { showConnectionNotice(this.app); return; }
     const title = text.trim().replace(/\s+/g, " ");
     if (title.length > 500) { new Notice("Select a shorter task title (up to 500 characters)."); return; }
     if (!this.store.snapshot || this.store.offline) await this.store.refresh();
@@ -165,9 +191,10 @@ export default class PendingPlugin extends Plugin {
   }
 
   private async insertEmbed(insert: (markdown: string) => void, inline: boolean): Promise<void> {
+    if (!this.store.connected) { showConnectionNotice(this.app); return; }
     if (!this.store.snapshot) await this.store.refresh();
     if (!this.store.snapshot) {
-      new Notice(this.store.error || "Add a Pending API key in Settings → Pending.");
+      new Notice(this.store.error || "Couldn’t load Pending tasks.");
       return;
     }
     new EmbedPicker(this.app, this.store.snapshot, (reference) => insert(inline ? inlineReference(reference.id) : markdownReference(reference)), inline).open();
