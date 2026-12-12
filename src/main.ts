@@ -5,7 +5,7 @@ import { defaultDestination } from "./capture";
 import { QuickAdd } from "./quick-add";
 import { OfflineCache } from "./offline";
 import { readAppearance, type Surface, type Theme } from "./appearance";
-import { Notice, Plugin, addIcon, type Editor, type MarkdownFileInfo } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, addIcon, type Editor, type MarkdownFileInfo } from "obsidian";
 import { describeError, verifyOrigin } from "./api";
 import { pendingIcon, pendingIconSvg } from "./brand";
 import { EmbedPicker, PendingEmbed } from "./embed";
@@ -39,6 +39,7 @@ export default class PendingPlugin extends Plugin {
     const ribbon = this.addRibbonIcon(pendingIcon, "Open Pending", open);
     ribbon.addClass("pending-brand");
     this.register(this.store.appearance.bind(ribbon, "workspace"));
+    if (Platform.isAndroidApp) this.registerNoteShortcut(open);
     this.addCommand({ id: "open", name: "Open Pending", callback: open });
     this.addCommand({
       id: "open-sidebar", name: "Open Pending in right sidebar",
@@ -99,6 +100,29 @@ export default class PendingPlugin extends Plugin {
 
   onunload(): void {
     this.app.workspace.detachLeavesOfType(pendingViewType);
+  }
+
+  private registerNoteShortcut(open: () => void): void {
+    const { workspace } = this.app;
+    let owner: MarkdownView | null = null;
+    let clear: (() => void) | undefined;
+    const update = () => {
+      const view = workspace.getActiveViewOfType(MarkdownView);
+      if (view === owner) return;
+      clear?.();
+      clear = undefined;
+      owner = view;
+      if (!view) return;
+      const action = view.addAction(pendingIcon, "Open Pending", open);
+      action.addClass("pending-note-shortcut", "pending-brand");
+      action.createSpan({ text: "Pending" });
+      const unbind = this.store.appearance.bind(action, "workspace");
+      clear = () => { unbind(); action.remove(); };
+    };
+    this.registerEvent(workspace.on("active-leaf-change", update));
+    this.registerEvent(workspace.on("layout-change", update));
+    workspace.onLayoutReady(update);
+    this.register(() => clear?.());
   }
 
   private saving = Promise.resolve();
