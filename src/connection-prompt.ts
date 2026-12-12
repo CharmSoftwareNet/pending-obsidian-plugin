@@ -26,6 +26,10 @@ export function connectionPrompt(parent: HTMLElement | DocumentFragment, app: Ap
   settingsButton(prompt, app);
 }
 
+export function apiKeySetupUrl(workspaceUrl: string): URL {
+  return new URL("/app/?settings=api&createKey=obsidian", workspaceUrl);
+}
+
 export function welcomeScreen(parent: HTMLElement, app: App, workspaceUrl: string): void {
   const scroll = parent.createDiv({ cls: "pending-welcome" });
   const guide = scroll.createDiv({ cls: "pending-welcome-guide" });
@@ -38,7 +42,7 @@ export function welcomeScreen(parent: HTMLElement, app: App, workspaceUrl: strin
   const account = steps.createEl("li");
   account.createEl("h2", { text: "Start with your Pending account" });
   const access = account.createEl("p");
-  const apiSettings = new URL("?settings=api", workspaceUrl);
+  const apiSettings = apiKeySetupUrl(workspaceUrl);
   const accountLink = (path: string, text: string) => {
     const url = new URL(path, workspaceUrl);
     url.searchParams.set("next", apiSettings.pathname + apiSettings.search);
@@ -52,7 +56,7 @@ export function welcomeScreen(parent: HTMLElement, app: App, workspaceUrl: strin
   const create = steps.createEl("li");
   create.createEl("h2", { text: "Choose your lists in Pending" });
   create.createEl("p", { text:
-    "In API settings, choose Create and name your key “Obsidian”. Select the folders or lists you want in this vault. Choose Read/write to edit tasks, or Read to view them." });
+    "The key name starts as “Obsidian”. You can change it. Select the folders or lists you want in this vault. Choose Read/write to edit tasks, or Read to view them." });
   create.createEl("p", { text:
     "Choose an expiration, then select Create and Copy key. Pending shows the key only once." });
   const link = create.createEl("a", { cls: "pending-welcome-link", href: apiSettings.href,
