@@ -150,6 +150,10 @@ export class PendingError extends Error {
   }
 }
 
+export function isAccessDenied(error: unknown): boolean {
+  return error instanceof PendingError && (error.status === 401 || error.status === 403);
+}
+
 export function verifyOrigin(value: string): string {
   const origin = value.trim().replace(/\/$/, "");
   if (origin === productionOrigin || /^http:\/\/(localhost|127\.0\.0\.1):[1-9]\d{0,4}$/.test(origin)) {
@@ -192,12 +196,22 @@ export class PendingApi {
   }
 
   async read(): Promise<Snapshot> {
-    const [capabilities, containers, tasks] = await Promise.all([
+    const reads = [
       this.request<Capabilities>("capabilities"),
       this.pages<Container>("containers"),
       this.pages<Task>("tasks"),
-    ]);
-    return { capabilities, containers, tasks };
+    ] as const;
+    try {
+      const [capabilities, containers, tasks] = await Promise.all(reads);
+      return { capabilities, containers, tasks };
+    } catch (firstError) {
+      // A denial invalidates the offline copy as soon as it arrives. An outage
+      // can use that copy only after every remaining read has ruled out a denial.
+      await Promise.all(reads.map(read => read.catch(error => {
+        if (isAccessDenied(error)) throw error;
+      })));
+      throw firstError;
+    }
   }
 
   async forecasts(task: Task, zone?: string) {

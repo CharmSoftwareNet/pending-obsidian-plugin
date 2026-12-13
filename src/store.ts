@@ -1,7 +1,7 @@
 import { OfflineCache } from "./offline";
 import { accountDay } from "./display-schedule";
 import { Appearance } from "./appearance";
-import { describeError, PendingApi, PendingError, productionOrigin, verifyOrigin, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
+import { describeError, isAccessDenied, PendingApi, PendingError, productionOrigin, verifyOrigin, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
 export class PendingStore {
   readonly appearance = new Appearance();
@@ -126,7 +126,8 @@ export class PendingStore {
       if (changed) this.snapshot = snapshot;
     }).catch(async (error: unknown) => {
       if (this.api !== api) return;
-      if (error instanceof PendingError && [401, 403].includes(error.status)) {
+      if (isAccessDenied(error)) {
+        changed = this.snapshot !== null;
         this.cache?.clear();
         this.offline = false;
         this.snapshot = null;

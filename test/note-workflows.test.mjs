@@ -86,6 +86,55 @@ test("offline fallback prevents edits, recovers on focus and purges revoked acce
   assert.equal(app.value, null);
 });
 
+for (const status of [401, 403]) {
+  for (const denialFirst of [true, false]) {
+    test(`a ${status} received ${denialFirst ? "before" : "after"} an outage clears visible and saved tasks`, async () => {
+      const app = local(), store = new PendingStore();
+      store.configure("https://pending.win", "key");
+      store.cache = new OfflineCache(app);
+      await store.cache.save("https://pending.win\nkey", data);
+      store.snapshot = data;
+      const seen = [];
+      store.subscribe(() => seen.push(store.snapshot));
+
+      const outage = Promise.withResolvers(), denial = Promise.withResolvers(), slow = Promise.withResolvers();
+      request = ({ url }) => {
+        if (url.endsWith("capabilities")) return outage.promise;
+        if (url.endsWith("containers")) return slow.promise;
+        if (url.endsWith("tasks")) return { status: 200, json: { records: [task], next_cursor: "next" } };
+        assert.ok(url.endsWith("tasks?cursor=next"));
+        return denial.promise;
+      };
+      const refreshing = store.refresh(true);
+      const fail = () => status === 401 ? outage.reject(new Error("offline")) : outage.resolve({ status: 503, json: {} });
+      if (!denialFirst) {
+        fail();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(store.offline, false);
+      }
+      denial.resolve({ status, json: { user_message: "Access denied" } });
+      await new Promise(resolve => setImmediate(resolve));
+      // Even a pending sibling or a successful earlier page cannot delay the purge.
+      assert.equal(store.snapshot, null);
+      assert.deepEqual(seen, [null]);
+      assert.equal(app.value, null);
+      assert.equal(store.error, "Access denied");
+      if (denialFirst) fail();
+      slow.resolve({ status: 200, json: { records: [] } });
+      await refreshing;
+      assert.equal(store.offline, false);
+      assert.equal(store.snapshot, null);
+
+      const reopened = new PendingStore();
+      reopened.configure("https://pending.win", "key");
+      reopened.cache = new OfflineCache(app);
+      request = () => { throw new Error("still offline"); };
+      await reopened.refresh();
+      assert.equal(reopened.snapshot, null);
+    });
+  }
+}
+
 test("forecasts use the saved rule, skip completed and current rows and reuse server results", async () => {
   const store = new PendingStore();
   store.configure("https://pending.win", "key");
