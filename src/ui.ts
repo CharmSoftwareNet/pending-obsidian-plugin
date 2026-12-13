@@ -12,7 +12,8 @@ import { ordered } from "./navigation";
 import { inlineReference, markdownReference, type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { TaskEditor } from "./task-editor";
-import { groupVisibleTasks, localDay, scheduleLabel, taskFilters, type TaskFilter } from "./task-filters";
+import { displaySchedule } from "./display-schedule";
+import { groupVisibleTasks, scheduleLabel, taskFilters, type TaskFilter } from "./task-filters";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
   const button = parent.createEl("button", {
@@ -127,7 +128,7 @@ export interface RowOptions {
 }
 
 // Store notifications rebuild task rows. Reattach active editors only to still-writable
-// copies of the same task. Their original version and expected title stay intact.
+// copies of the same task or its offline snapshot. Keep the original edit version.
 export function refreshTaskRows(root: HTMLElement, store: PendingStore, render: () => void): void {
   const editors = Array.from(root.querySelectorAll<HTMLElement>(".pending-inline-rename"));
   const focused = root.doc.activeElement;
@@ -142,7 +143,9 @@ export function refreshTaskRows(root: HTMLElement, store: PendingStore, render: 
   for (const { editor, selector, index, id } of drafts) {
     if (editor.isConnected) continue;
     const task = snapshot.tasks.find(item => item.id === id);
-    if (!task || !canWrite(snapshot, task)) continue;
+    if (!task || editor.dataset.device !== snapshot.capabilities.device_id || (!store.offline && !canWrite(snapshot, task))) continue;
+    const save = editor.querySelector<HTMLButtonElement>('button[aria-label="Save title"]');
+    if (save) save.disabled = store.offline;
     const host = root.querySelectorAll(selector)[index]?.querySelector(".pending-row-body");
     if (!host) continue;
     host.appendChild(editor);
@@ -153,6 +156,7 @@ export function refreshTaskRows(root: HTMLElement, store: PendingStore, render: 
 function editTitle(host: HTMLElement, task: Task, store: PendingStore): void {
   if (host.querySelector("input")) return;
   const editor = host.createDiv({ cls: "pending-inline-rename" });
+  editor.dataset.device = store.snapshot?.capabilities.device_id;
   const field = editor.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title" } });
   field.value = task.title;
   const cancel = () => {
@@ -162,7 +166,7 @@ function editTitle(host: HTMLElement, task: Task, store: PendingStore): void {
   };
   const save = async () => {
     const value = field.value.trim();
-    if (field.disabled) return;
+    if (field.disabled || store.offline) return;
     if (!value) { new Notice("Enter a task title."); field.focus(); return; }
     if (value === task.title) { cancel(); return; }
     field.disabled = true;
@@ -225,9 +229,10 @@ export function renderTask(
     part.createSpan({ text: label });
   };
   if (options.location) detail("list", options.location);
-  if (task.scheduled) {
-    const today = localDay();
-    detail("calendar", scheduleLabel(task.scheduled, today), !done && task.scheduled.date < today ? "is-overdue" : "");
+  const schedule = displaySchedule(task, snapshot.capabilities.account_timezone);
+  if (schedule) {
+    const today = store.today;
+    detail("calendar", scheduleLabel(schedule, today), !done && schedule.date < today ? "is-overdue" : "");
   }
   if (task.priority) detail("zap", ["", "Low", "Medium", "High"][task.priority], "priority-" + task.priority);
   if (task.recurrence) detail("repeat", task.recurrence.phrase || "Repeats");

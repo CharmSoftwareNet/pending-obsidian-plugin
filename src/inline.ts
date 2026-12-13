@@ -1,3 +1,4 @@
+import { displaySchedule } from "./display-schedule";
 import { syntaxTree } from "@codemirror/language";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { editorLivePreviewField, MarkdownRenderChild, setIcon, type App } from "obsidian";
@@ -36,9 +37,10 @@ function mount(app: App, store: PendingStore, host: HTMLElement, id: string) {
       else if (!store.offline) window.open(store.taskUrl(id), "_blank", "noopener,noreferrer");
     };
     button.disabled = store.offline;
-    if (task.scheduled) {
-      const { date, time, timezone } = task.scheduled;
-      const label = scheduleLabel(task.scheduled);
+    const schedule = displaySchedule(task, data.capabilities.account_timezone);
+    if (schedule) {
+      const { date, time, timezone } = schedule;
+      const label = scheduleLabel(schedule, store.today);
       const kind = task.recurrence && task.stage_category !== "done" ? "Next occurrence" : "Scheduled";
       const when = host.createEl("time", { cls: "pending-inline-date", attr: {
         datetime: time ? date + "T" + time : date,

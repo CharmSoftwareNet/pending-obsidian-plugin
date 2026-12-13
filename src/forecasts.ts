@@ -1,3 +1,4 @@
+import { displayedTime, displaySchedule } from "./display-schedule";
 import { setIcon } from "obsidian";
 import type { Task } from "./api";
 import type { PendingStore } from "./store";
@@ -7,6 +8,8 @@ export interface Forecast {
   date: string;
   time: string | null;
   estimated: boolean;
+  instant?: string;
+  timezone?: string;
 }
 
 export function previewRequest(task: Task) {
@@ -21,21 +24,24 @@ export function previewRequest(task: Task) {
 
 export type PreviewResponse = { next: (Forecast & { current?: boolean })[]; estimated?: boolean };
 
-export function futureDates(response: PreviewResponse, task: Task): Forecast[] {
+export function futureDates(response: PreviewResponse, task: Task, accountZone?: string): Forecast[] {
+  const zone = accountZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   return response.next.filter(row => !row.current && row.date !== task.scheduled?.date).map(row => ({
-    date: row.date, time: row.time,
+    ...(row.time ? displayedTime(row.date, row.time, row.timezone || task.recurrence?.timezone || task.scheduled?.timezone || zone, zone, row.instant)
+      : { date: row.date, time: null }),
     estimated: !!(row.estimated || response.estimated || task.recurrence?.mode === "completion"),
   }));
 }
 
 // The task payload includes a short server-computed lookahead. A moved or
 // overdue occurrence needs a fresh preview to account for catch-up rules.
-export function lookahead(task: Task, end: string, offline: boolean, today = localDay()): Forecast[] | null {
+export function lookahead(task: Task, end: string, offline: boolean, today = localDay(), zone?: string): Forecast[] | null {
   const next = task.recurrence_next;
-  if (!next?.length || !task.scheduled || task.scheduled.date < today ||
+  if (!next?.length || !task.scheduled || displaySchedule(task, zone)!.date < today ||
       task.recurrence_slot?.date !== task.scheduled.date) return null;
-  if (!offline && next[next.length - 1].date < end) return null;
-  return futureDates({ next }, task);
+  const rows = futureDates({ next }, task, zone);
+  if (!offline && (!rows.length || rows[rows.length - 1].date < end)) return null;
+  return rows;
 }
 
 export function forecastRow(host: HTMLElement, task: Task, row: Forecast) {
@@ -52,14 +58,15 @@ export function forecastRow(host: HTMLElement, task: Task, row: Forecast) {
 export async function fillForecasts(calendar: HTMLElement, store: PendingStore, tasks: Task[],
   slots: Map<string, (task: Task, row: Forecast) => void>) {
   const end = Array.from(slots.keys()).pop();
-  if (!end || end <= localDay()) return;
-  const queue = tasks.filter(task => task.scheduled && task.scheduled.date < end && previewRequest(task));
+  const zone = store.snapshot?.capabilities.account_timezone;
+  if (!end || end <= store.today) return;
+  const queue = tasks.filter(task => task.scheduled && displaySchedule(task, zone)!.date < end && previewRequest(task));
   let failed = false, truncated = false;
   const worker = async () => {
     while (queue.length && calendar.isConnected) {
       const task = queue.shift()!;
       try {
-        const rows = lookahead(task, end, store.offline) ?? await store.forecasts(task);
+        const rows = lookahead(task, end, store.offline, store.today, zone) ?? await store.forecasts(task);
         if (!calendar.isConnected) return;
         if (rows.length === 100 && rows[99].date < end) truncated = true;
         for (const row of rows) slots.get(row.date)?.(task, row);

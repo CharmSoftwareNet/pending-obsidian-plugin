@@ -50,7 +50,7 @@ export class PendingEmbed extends MarkdownRenderChild {
       const actions = header.createDiv({ cls: "pending-list-actions" });
       renderTaskFilter(actions, this.taskFilter, filter => { this.taskFilter = filter; this.render(); });
       iconButton(actions, "refresh-cw", "Refresh Pending embed", () => void store.refresh()).disabled = store.loading;
-      renderTaskTree(containerEl, queryTasks(snapshot.tasks, reference, paths), this.taskFilter, snapshot, store, this.app, {}, paths);
+      renderTaskTree(containerEl, queryTasks(snapshot.tasks, reference, paths, store.today, snapshot.capabilities.account_timezone), this.taskFilter, snapshot, store, this.app, {}, paths);
       return;
     }
     const list = reference.type === "list"

@@ -1,5 +1,5 @@
 import { OfflineCache } from "./offline";
-import { localDay } from "./task-filters";
+import { accountDay } from "./display-schedule";
 import { Appearance } from "./appearance";
 import { describeError, PendingApi, PendingError, productionOrigin, verifyOrigin, type Task, type Mutation, type Snapshot, type TaskIcon } from "./api";
 
@@ -23,6 +23,8 @@ export class PendingStore {
   get connected(): boolean {
     return this.api !== null;
   }
+
+  get today(): string { return accountDay(this.snapshot?.capabilities.account_timezone); }
 
   get workspaceUrl(): string {
     return this.origin + "/app/";
@@ -48,7 +50,7 @@ export class PendingStore {
     if (!this.api || this.offline || !this.snapshot?.tasks.includes(task)) return Promise.resolve([]);
     const cached = this.previews.get(task);
     if (cached) return cached;
-    const result = this.api.forecasts(task).catch(error => {
+    const result = this.api.forecasts(task, this.snapshot.capabilities.account_timezone).catch(error => {
       this.previews.delete(task);
       throw error;
     });
@@ -114,8 +116,9 @@ export class PendingStore {
     let changed = false;
     this.reading = api.read().then((snapshot) => {
       if (this.api !== api) return;
-      changed = !background || this.lastDay !== localDay() || this.offline || JSON.stringify(this.snapshot) !== JSON.stringify(snapshot);
-      this.lastDay = localDay();
+      const today = accountDay(snapshot.capabilities.account_timezone);
+      changed = !background || this.lastDay !== today || this.offline || JSON.stringify(this.snapshot) !== JSON.stringify(snapshot);
+      this.lastDay = today;
       this.lastRead = Date.now();
       this.error = "";
       this.offline = false;

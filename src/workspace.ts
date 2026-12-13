@@ -1,3 +1,4 @@
+import { displaySchedule } from "./display-schedule";
 import { mountViewOptions, readOptions, viewOptionsKey } from "./view-options";
 import { artwork } from "./artwork";
 import { draggable, dropTarget, treeTarget } from "./drag";
@@ -11,7 +12,7 @@ import type { PendingStore } from "./store";
 import { readOnlyTask, TaskForm, type TaskEditorTarget } from "./task-editor";
 import { capturePlan, defaultDestination } from "./capture";
 import { ListPicker, QuickAdd } from "./quick-add";
-import { localDay, readTaskFilter, smartViews, sortChoices, tasksForView,
+import { readTaskFilter, smartViews, sortChoices, tasksForView,
   type SmartView, type TaskFilter, type TaskSort } from "./task-filters";
 import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status, refreshTaskRows, retrySaveButton } from "./ui";
 import { welcomeScreen } from "./connection-prompt";
@@ -58,7 +59,7 @@ function leadingIcon(host: HTMLElement, icon: string): void {
 
 export class PendingView extends ItemView {
   private selected = "all";
-  private month = localDay();
+  private month = "";
   private readonly expandedOverdue = new Set<string>();
 
   private checkEdit(task: Task): void {
@@ -194,7 +195,7 @@ export class PendingView extends ItemView {
       this.contentEl.removeClass("is-browsing");
       this.selected = id;
       if (layout) this.app.saveLocalStorage("pending-tasks:layout:" + id, layout);
-      this.month = localDay();
+      this.month = this.store.today;
       this.search = "";
       this.sort = ["today", "upcoming"].includes(id) ? "scheduled" : "manual";
       this.app.saveLocalStorage("pending-tasks:view", id);
@@ -234,6 +235,7 @@ export class PendingView extends ItemView {
     const focused = active === center.querySelector(".pending-search input") ? ".pending-search input"
       : active === center.querySelector(".pending-quick input") ? ".pending-quick input" : "";
     const caret = focused ? (active as HTMLInputElement).selectionStart : null;
+    if (!this.lastSnapshot || this.lastSnapshot.capabilities.account_timezone !== snapshot.capabilities.account_timezone) this.month = store.today;
     this.lastSnapshot = snapshot;
     const { containers, workspaceRoots } = workspaceNavigation(snapshot);
     const lists = containers.filter((item) => item.container_type === "list");
@@ -244,9 +246,10 @@ export class PendingView extends ItemView {
     const scope = new Set(contents.map(({ item }) => item.id));
     if (!currentContainer && !Object.prototype.hasOwnProperty.call(smartViews, this.selected)) this.selected = "all";
     const current = this.selectedTask;
+    this.editor?.updateActions();
     if (current && !this.editor?.saving) {
       const latest = snapshot.tasks.find((item) => item.id === current.id);
-      if (!latest || (this.editor && !canWrite(snapshot, latest))) this.closeDetails();
+      if (!latest || (this.editor && !store.offline && !canWrite(snapshot, latest))) this.closeDetails();
       else if (latest.version !== current.version && !this.editor?.dirty) this.showDetails({ task: latest });
     }
     nav.empty();
@@ -258,7 +261,7 @@ export class PendingView extends ItemView {
       if (preferred) new QuickAdd(this.app, store, preferred, date).open();
     };
     this.renderNavigation(containers, lists, snapshot,
-      preferred ? () => createTask(this.selected === "today" ? localDay() : undefined) : undefined);
+      preferred ? () => createTask(this.selected === "today" ? this.store.today : undefined) : undefined);
     nav.scrollTop = navScroll;
     const smart = smartViews[this.selected as SmartView];
     const header = center.createDiv({ cls: "pending-pane-heading" });
@@ -292,7 +295,7 @@ export class PendingView extends ItemView {
     const writable = destinations.filter((item) =>
       (!folder || scope.has(item.id)) && (!list || list.id === item.id));
     const addTask = writable.length ? createTask : undefined;
-    if (addTask) iconButton(header, "plus", "Add task", () => addTask(this.selected === "today" ? localDay() : undefined));
+    if (addTask) iconButton(header, "plus", "Add task", () => addTask(this.selected === "today" ? this.store.today : undefined));
     if (this.leaf.getRoot() === this.app.workspace.rootSplit) {
       iconButton(header, "panel-right", "Open Pending in right sidebar", () => {
         void openPendingSidebar(this.app);
@@ -328,7 +331,7 @@ export class PendingView extends ItemView {
       const button = iconButton(switcher, icon, name, () => {
         if (key === layout) return;
         this.app.saveLocalStorage(layoutKey, key);
-        this.month = localDay();
+        this.month = this.store.today;
         this.render(true);
         center.querySelector<HTMLButtonElement>(".pending-view-toggle [aria-pressed=true]")?.focus();
       });
@@ -348,12 +351,12 @@ export class PendingView extends ItemView {
     const tasks = ordered(snapshot.tasks);
     const renderResults = () => {
       results.empty();
-      const today = localDay();
+      const today = this.store.today;
       results.toggleClass("is-compact", layout === "list" && settings.compact);
       results.toggleClass("hide-task-fields", (layout === "list" || layout === "kanban") && !settings.fields);
       const matches = tasksForView(folder ? tasks.filter((task) => scope.has(task.container_id ?? "")) : tasks,
-        folder ? "all" : this.selected, today, this.search, this.sort, paths)
-        .filter(task => layout === "calendar" || !datedView || settings.overdue || task.scheduled!.date >= today);
+        folder ? "all" : this.selected, today, this.search, this.sort, paths, snapshot.capabilities.account_timezone)
+        .filter(task => layout === "calendar" || !datedView || settings.overdue || displaySchedule(task, snapshot.capabilities.account_timezone)!.date >= today);
       const options = { select: (task: Task) => this.showDetails({ task }), selectedId: this.selectedTask?.id };
       if (layout !== "list") {
         renderCards(results, layout, this.selected, list, matches, filter, snapshot, store, this.app, options,
@@ -404,7 +407,7 @@ export class PendingView extends ItemView {
         const visible = matches.filter((task) => filter === "all" || (task.stage_category === "done") === (filter === "completed"));
         const groups = new Map<string, Task[]>();
         for (const task of visible) {
-          const date = task.scheduled!.date;
+          const date = displaySchedule(task, snapshot.capabilities.account_timezone)!.date;
           const key = date < today ? "Overdue" : date === today ? "Today" : date;
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key)!.push(task);
@@ -493,7 +496,7 @@ export class PendingView extends ItemView {
         if (!this.store.snapshot) throw new Error("Reconnect to Pending before adding tasks.");
         await this.store.mutate(capturePlan(this.store.snapshot, {
           newId, newOccurrenceId, listId: list.id, title: input.value, priority: 0,
-          assigneeId: null, date: view === "today" ? localDay() : "", time: "",
+          assigneeId: null, date: view === "today" ? this.store.today : "", time: "",
         }));
         this.quickDrafts.delete(view);
         if (this.selected === view) {

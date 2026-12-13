@@ -45,6 +45,6 @@ export function capturePlan(snapshot: Snapshot, draft: CaptureDraft) {
     title, priority, assigneeId, description: "", labels: [], containerId: list.id,
     parentId: null, stageId: null, repeat: "keep",
     schedule: date ? { date, time: time ? time + ":00" : null, duration_minutes: null,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : null,
+      timezone: snapshot.capabilities.account_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : null,
   });
 }
