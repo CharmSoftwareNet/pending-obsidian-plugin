@@ -1,6 +1,8 @@
 # Pending for Obsidian
 
-Pending brings the folders, lists, and tasks from your [Pending account](https://pending.win) into Obsidian. Plan your day in the workspace, turn a line from a meeting note into a task, or check it off right beside the paragraph that gave it context. The plugin is in beta for desktop and Android.
+Bring your [Pending](https://pending.win) folders, lists, and tasks into Obsidian. Keep a project board beside your notes, turn selected text into a task, or check off a task right inside a paragraph. The plugin is in beta for desktop and Android.
+
+![The Launch brief note and Website launch Kanban board open side by side in Obsidian, both showing the task Review the launch checklist](assets/screenshots/desktop-note.png)
 
 ## How to get started
 
@@ -8,7 +10,7 @@ You’ll need a Pending account and Obsidian 1.11.4 or newer.
 
 ### Install from Community plugins
 
-Pending doesn’t have a community-directory listing yet. Once it’s listed, open **Settings → Community plugins → Browse**, search for **Pending** by **Charm Software**, then select **Install → Enable**. You can also browse the [Obsidian community directory](https://community.obsidian.md/).
+For now, use the manual installation below. Pending doesn’t have a community-directory listing yet. Once it’s listed, open **Settings → Community plugins → Browse**, search for **Pending** by **Charm Software**, then select **Install → Enable**. You can also browse the [Obsidian community directory](https://community.obsidian.md/).
 
 ### Install manually
 
@@ -20,9 +22,9 @@ To update a manual installation, replace those same three files and reload Obsid
 
 ### Connect your lists
 
-1. Open [Pending’s API settings](https://pending.win/app/?settings=api&createKey=obsidian). The Create API key form suggests **Obsidian** as the name. You can change it before choosing your folders and lists. Give the key read/write access to any list you want to edit.
+1. Sign in to Pending or [create an account](https://pending.win/accounts/register/). Open [Pending’s API settings](https://pending.win/app/?settings=api&createKey=obsidian). The Create API key form suggests **Obsidian** as the name. You can change it before choosing your folders and lists. Choose **Read/write** for lists you want to edit. Choose an expiration, create the key, and copy it.
 2. In Obsidian, click **Open Pending settings** in the empty workspace, or open **Settings → Pending**. Scroll to **Connection**. Keep the default server URL, `https://pending.win`, if that’s where you created your key.
-3. Under **Pending API key**, paste your key and choose **Connect**. Pending saves it in Obsidian's secret storage. Each vault uses one key. To change it later, paste the replacement and choose **Replace key**.
+3. Under **Pending API key**, add your key to Obsidian’s secret storage. In release **0.10.6**, create or select the secret and choose **Save connection**. If you see a **Paste API key** field, paste the key there and choose **Connect**.
 
 Open the workspace using the **Pending** icon in the desktop ribbon or the **Pending** button in an Android note header. The command **Pending: Open Pending** works on either platform.
 
@@ -32,22 +34,19 @@ Open the workspace using the **Pending** icon in the desktop ribbon or the **Pen
 
 Open **Today** to see what needs attention, or **Upcoming** to plan ahead. Browse your existing folders and lists and switch a list between List, Kanban, Calendar, and Grid. Filter to incomplete tasks when you want to focus on what’s left.
 
+On Android, the same **Website launch** list shows each task’s date and priority, with **Add a task** at the bottom.
+
+<img src="assets/screenshots/android-list.png" alt="Website launch in Obsidian on Android with four incomplete tasks and their dates and priorities" width="320">
+
 ### Work from a note
 
 - **Turn a sentence into a task.** Select text in a note and run **Pending: Create task from selection**. Quick Add starts with your words. Pick the destination, set a date or priority, and save. Choose **Replace selection** to put the live task in place of the original text.
 - **Mention an existing task.** Run **Pending: Insert inline task reference** to put a task’s title and completion control inside a sentence. Checking it off there updates the task in Pending.
 - **Keep a project list in view.** Run **Pending: Insert task or list embed** to place an interactive task card or list in your note. Choose the Pending or Obsidian appearance for embeds under **Settings → Pending → Appearance**.
 
-**Desktop** · A recurring task card shows its date, priority, and repeat interval. The list below has its own completion filter.
+Here, selecting **Send preview link** in a launch note opens Quick Add. **Replace selection** puts the task reference back into the note when you save.
 
-![Obsidian desktop note with a recurring Pending task card and an embedded list filtered to incomplete tasks](assets/screenshots/desktop-note.png)
-
-**Android** · Open a list in the workspace, or capture a task while writing a note.
-
-<p>
-  <img src="assets/screenshots/android-list.png" alt="Pending’s Scratch list on Android, with view controls and an Add task field above Obsidian’s navigation" width="260">
-  <img src="assets/screenshots/android-quick-add.png" alt="Quick Add over an Android note with Check route selected and options for destination, date, priority, and replacing the selection" width="260">
-</p>
+<img src="assets/screenshots/android-quick-add.png" alt="Android Quick Add showing the full title Send preview link, the Website launch list, and Replace selection checked" width="320">
 
 ### Show today’s tasks in a daily note
 
