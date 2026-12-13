@@ -125,3 +125,79 @@ test("priority markers match the web app bolt counts", () => {
     assert.equal(host.dataset.level, String(level));
   }
 });
+
+test("recover a lost acknowledgement after closing capture without sending a second create", async () => {
+  const store = new PendingStore();
+  const command = { type: "task.create", space_id: "space", entity_id: id, patch: { title: "Capture" } };
+  const bodies = [];
+  let reachable = false;
+  store.configure("https://pending.win", "key");
+  request = ({ url, body }) => {
+    if (!body) return { status: 200, json: url.endsWith("capabilities") ? data.capabilities : { records: [] } };
+    bodies.push(body);
+    if (!reachable) throw new Error("Response lost");
+    return { status: 200, json: { outcomes: [{ status: "duplicate", changes: [] }] } };
+  };
+  await store.refresh();
+  await assert.rejects(store.mutate(command), /Retry/);
+  const receipt = store.unconfirmedId;
+  assert.ok(receipt);
+  await assert.rejects(store.mutate({ ...command, entity_id: "reopened" }), /Retry previous save/);
+  reachable = true;
+  await store.retrySave(receipt);
+  assert.deepEqual(bodies, [bodies[0], bodies[0], bodies[0]]);
+  assert.equal(store.unconfirmedId, undefined);
+  await assert.rejects(store.retrySave(receipt), /no longer/);
+  await store.mutate({ ...command, entity_id: "next" });
+  assert.equal(bodies.length, 4);
+  assert.notEqual(bodies[3], bodies[0]);
+});
+
+test("a connection switch clears visible data and reads the new key while the old save is in flight", async () => {
+  const store = new PendingStore();
+  const first = Promise.withResolvers(), second = Promise.withResolvers();
+  const called = [], views = [];
+  request = async ({ headers, body, url }) => {
+    const name = headers.Authorization.slice(7);
+    if (body) {
+      called.push(name);
+      return (name === "old" ? first : second).promise;
+    }
+    return { status: 200, json: url.endsWith("capabilities") ? { ...data.capabilities, device_id: name }
+      : { records: url.endsWith("tasks") ? [{ ...task, title: name }] : [] } };
+  };
+  store.subscribe(() => views.push(store.snapshot?.tasks[0]?.title ?? null));
+  store.configure("https://pending.win", "old");
+  await store.refresh();
+  const oldSave = store.mutate({});
+  await new Promise(setImmediate);
+  store.configure("https://pending.win", "new");
+  assert.equal(views.at(-1), null);
+  await store.refresh();
+  assert.equal(views.at(-1), "new");
+  const newSave = store.mutate({});
+  await new Promise(setImmediate);
+  first.resolve({ status: 200, json: { outcomes: [{ status: "applied", changes: [task] }] } });
+  await assert.rejects(oldSave, /connection changed/);
+  assert.equal(store.snapshot.tasks[0].title, "new");
+  await assert.rejects(store.mutate({}), /Another edit/);
+  second.resolve({ status: 200, json: { outcomes: [{ status: "applied", changes: [] }] } });
+  await newSave;
+  assert.deepEqual(called, ["old", "new"]);
+});
+
+test("rate limiting a retry preserves a previously unconfirmed save", async () => {
+  const store = new PendingStore();
+  store.configure("https://pending.win", "key");
+  store.snapshot = data;
+  let count = 0;
+  request = () => {
+    if (++count === 1) throw new Error("Response lost");
+    return { status: 429, json: {} };
+  };
+  await assert.rejects(store.mutate({}), /too many requests/);
+  const id = store.unconfirmedId;
+  assert.ok(id);
+  await assert.rejects(store.retrySave(id), /too many requests/);
+  assert.equal(store.unconfirmedId, id);
+});

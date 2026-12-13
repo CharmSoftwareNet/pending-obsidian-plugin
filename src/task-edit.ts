@@ -131,7 +131,7 @@ export function taskEditPlan(origin: TaskEditorOrigin, draft: TaskDraft): Mutati
   const repeating = draft.repeat === "replace" || (draft.repeat === "keep" && !!task?.recurrence);
   planStage(task, draft.stageId, stages, occurrenceId, repeating, add);
 
-  if (task && (task.container_id !== draft.containerId || task.parent_id !== draft.parentId)) {
+  if (task && list && (task.container_id !== draft.containerId || task.parent_id !== draft.parentId)) {
     if (!draft.containerId) throw new Error("Choose a list for this task.");
     add("task.move", { container_id: draft.containerId, parent_id: draft.parentId });
   }

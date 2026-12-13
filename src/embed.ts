@@ -6,7 +6,7 @@ import { queryTasks, type Reference } from "./references";
 import type { PendingStore } from "./store";
 import { readOptions, viewOptionsKey } from "./view-options";
 import { smartViews, type TaskFilter } from "./task-filters";
-import { iconButton, renderTaskTree, renderTaskFilter, renderList, renderTask, status } from "./ui";
+import { iconButton, refreshTaskRows, renderTaskTree, renderTaskFilter, renderList, renderTask, status } from "./ui";
 
 export class PendingEmbed extends MarkdownRenderChild {
   private taskFilter: TaskFilter = "incomplete";
@@ -22,7 +22,7 @@ export class PendingEmbed extends MarkdownRenderChild {
   onload(): void {
     this.containerEl.addClass("pending-embed");
     this.register(this.store.appearance.bind(this.containerEl, "embeds"));
-    this.register(this.store.subscribe(() => this.render()));
+    this.register(this.store.subscribe(() => refreshTaskRows(this.containerEl, this.store, () => this.render())));
     if (!this.store.snapshot || this.store.offline) void this.store.refresh();
     this.render();
   }

@@ -15,7 +15,9 @@ export class PendingStore {
   private connection = "";
   private origin = productionOrigin;
   private reading: Promise<void> | null = null;
-  private writing = false;
+  private writer: PendingApi | null = null;
+
+  get unconfirmedId(): string | undefined { return this.api?.unconfirmedId; }
   private readonly listeners = new Set<() => void>();
 
   get connected(): boolean {
@@ -106,7 +108,7 @@ export class PendingStore {
 
   async refresh(background = false): Promise<void> {
     const api = this.api;
-    if (!api || this.writing) return;
+    if (!api || this.writer === api) return;
     if (this.reading) return this.reading;
     const previousError = this.error;
     let changed = false;
@@ -148,20 +150,30 @@ export class PendingStore {
   async mutate(mutation: Mutation | Mutation[]): Promise<void> {
     const mutations = Array.isArray(mutation) ? mutation : [mutation];
     if (!mutations.length) return;
+    await this.save((api, device) => api.write(device, mutations));
+  }
+
+  async retrySave(id: string): Promise<void> {
+    if (this.offline) await this.refresh();
+    await this.save(api => api.retrySave(id));
+  }
+
+  private async save(write: (api: PendingApi, device: string) => ReturnType<PendingApi["write"]>): Promise<void> {
     const api = this.api;
     const snapshot = this.snapshot;
     if (!api || !snapshot) throw new Error("Connect to Pending and refresh before editing.");
-    if (this.writing) throw new Error("Another edit is being saved. Try again in a moment.");
-    this.writing = true;
+    if (this.writer === api) throw new Error("Another edit is being saved. Try again in a moment.");
+    this.writer = api;
+    const previousUnconfirmed = api.unconfirmedId;
     let refresh = false;
     try {
       await this.reading;
       if (this.api !== api || !this.snapshot) throw new Error("The Pending connection changed. Reopen the item before editing.");
       if (this.offline) throw new Error("Reconnect to Pending before editing.");
-      const outcomes = await api.write(snapshot.capabilities.device_id, mutations);
+      const outcomes = await write(api, snapshot.capabilities.device_id);
       if (this.api !== api) throw new Error("The connection changed. Check Pending before trying again.");
       const changes = outcomes.flatMap((outcome) => outcome.changes);
-      if (changes.length) {
+      if (changes.length && !previousUnconfirmed) {
         const tasks = new Map(this.snapshot.tasks.map((task) => [task.id, task]));
         const containers = new Map(this.snapshot.containers.map((container) => [container.id, container]));
         for (const change of changes) {
@@ -183,8 +195,11 @@ export class PendingStore {
       refresh = error instanceof PendingError && [401, 403, 409].includes(error.status);
       throw error;
     } finally {
-      this.writing = false;
-      if (refresh) void this.refresh();
+      if (this.writer === api) this.writer = null;
+      if (this.api === api) {
+        if (refresh) void this.refresh();
+        else if (api.unconfirmedId !== previousUnconfirmed) this.notify();
+      }
     }
   }
 

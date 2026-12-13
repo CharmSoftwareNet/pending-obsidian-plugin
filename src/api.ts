@@ -136,6 +136,13 @@ interface Outcome {
   changes: Change[];
 }
 
+interface PendingSave {
+  id: string;
+  intent: string;
+  body: string;
+  count: number;
+}
+
 export class PendingError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -170,7 +177,14 @@ export function taskCompletion(task: Task): Mutation {
 export class PendingApi {
   private readonly origin: string;
   private sequence = 0;
-  private uncertain: { intent: string; body: string } | null = null;
+  private uncertain: PendingSave | null = null;
+
+  get unconfirmedId(): string | undefined { return this.uncertain?.id; }
+
+  async retrySave(id: string): Promise<Outcome[]> {
+    if (!this.uncertain || this.uncertain.id !== id) throw new Error("This save is no longer awaiting confirmation.");
+    return this.send(this.uncertain);
+  }
 
   constructor(origin: string, private readonly token: string) {
     this.origin = verifyOrigin(origin);
@@ -207,9 +221,10 @@ export class PendingApi {
   async write(device: string, mutations: Mutation[]): Promise<Outcome[]> {
     const intent = JSON.stringify(mutations);
     if (this.uncertain && this.uncertain.intent !== intent) {
-      throw new Error("A previous save could not be confirmed. Retry that edit before making another change.");
+      throw new Error("A previous save could not be confirmed. Choose Retry previous save in Pending before making another change.");
     }
-    const body = this.uncertain?.body ?? JSON.stringify({
+    if (this.uncertain) return this.send(this.uncertain);
+    const body = JSON.stringify({
       commands: mutations.map((mutation) => ({
         command: {
           ...mutation,
@@ -225,11 +240,14 @@ export class PendingApi {
         },
       })),
     });
-    this.uncertain = { intent, body };
+    return this.send({ intent, body, count: mutations.length, id: crypto.randomUUID() });
+  }
+
+  private async send(save: PendingSave): Promise<Outcome[]> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const { outcomes } = await this.request<{ outcomes: Outcome[] }>("commands", body);
-        if (outcomes?.length !== mutations.length
+        const { outcomes } = await this.request<{ outcomes: Outcome[] }>("commands", save.body);
+        if (outcomes?.length !== save.count
           || outcomes.some((outcome) => outcome.status !== "applied" && outcome.status !== "duplicate")) {
           throw new PendingError("Pending did not confirm the save.", 0);
         }
@@ -237,12 +255,14 @@ export class PendingApi {
         return outcomes;
       } catch (error) {
         if (error instanceof PendingError && error.status > 0 && error.status < 500) {
-          this.uncertain = null;
+          if (error.status === 429 && (attempt > 0 || this.uncertain)) this.uncertain = save;
+          else this.uncertain = null;
           throw error;
         }
       }
     }
-    throw new Error("The save could not be confirmed. Retry the same edit to check it without creating a duplicate.");
+    this.uncertain = save;
+    throw new Error("The save could not be confirmed. Retry this edit, or choose Retry previous save in Pending.");
   }
 
   private async pages<T>(resource: string, accept?: (row: T) => boolean): Promise<T[]> {

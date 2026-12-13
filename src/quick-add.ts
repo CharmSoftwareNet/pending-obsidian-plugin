@@ -1,3 +1,4 @@
+import { retrySaveButton } from "./ui";
 import { priorityMark } from "./priority";
 import { App, FuzzySuggestModal, Menu, Modal, Notice, setIcon } from "obsidian";
 import { describeError, type Container } from "./api";
@@ -126,6 +127,13 @@ export class QuickAdd extends Modal {
     store.appearance.apply(modalEl, this.surface);
     this.setTitle("Add task");
     this.modalEl.setAttribute("aria-label", "Add task");
+    if (store.unconfirmedId) {
+      this.setTitle("Confirm previous save");
+      modalEl.setAttribute("aria-label", "Confirm previous save");
+      contentEl.createEl("p", { text: "Retry the previous save before adding another task." });
+      retrySaveButton(contentEl, store, store.unconfirmedId, () => this.close());
+      return;
+    }
     const form = contentEl.createEl("form", { attr: { novalidate: "" } });
     const fields = form.createEl("fieldset");
     const entry = fields.createDiv({ cls: "pending-capture-entry" });

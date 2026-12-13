@@ -8,12 +8,12 @@ import { canWrite, describeError, type Container, type Snapshot, type Task } fro
 import { pendingIcon } from "./brand";
 import { folderContents, listPaths, ordered, workspaceNavigation } from "./navigation";
 import type { PendingStore } from "./store";
-import { TaskForm, type TaskEditorTarget } from "./task-editor";
+import { readOnlyTask, TaskForm, type TaskEditorTarget } from "./task-editor";
 import { capturePlan, defaultDestination } from "./capture";
 import { ListPicker, QuickAdd } from "./quick-add";
 import { localDay, readTaskFilter, smartViews, sortChoices, tasksForView,
   type SmartView, type TaskFilter, type TaskSort } from "./task-filters";
-import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status } from "./ui";
+import { copyReference, iconButton, ContainerDialog, renderTaskFilter, renderTaskTree, showMenu, status, refreshTaskRows, retrySaveButton } from "./ui";
 import { welcomeScreen } from "./connection-prompt";
 
 export const pendingViewType = "pending-workspace";
@@ -121,7 +121,7 @@ export class PendingView extends ItemView {
       else return;
       event.stopPropagation();
     });
-    this.register(this.store.subscribe(() => this.render()));
+    this.register(this.store.subscribe(() => refreshTaskRows(this.center, this.store, () => this.render())));
     if (!this.store.snapshot || this.store.offline) void this.store.refresh();
     this.render();
   }
@@ -176,10 +176,7 @@ export class PendingView extends ItemView {
       }
       const close = iconButton(header, "x", "Close task details", () => this.guard(() => this.closeDetails()));
       if (task && !canWrite(snapshot, task)) {
-        const info = this.details.createDiv({ cls: "pending-readonly" });
-        info.createEl("h3", { text: task.title });
-        info.createEl("p", { text: task.description });
-        info.createEl("a", { text: "Open in Pending", href: this.store.taskUrl(task.id), attr: { target: "_blank", rel: "noopener" } });
+        readOnlyTask(this.details, task, this.store);
         close.focus();
         return;
       }
@@ -249,7 +246,7 @@ export class PendingView extends ItemView {
     const current = this.selectedTask;
     if (current && !this.editor?.saving) {
       const latest = snapshot.tasks.find((item) => item.id === current.id);
-      if (!latest || (this.editor && !store.offline && !canWrite(snapshot, latest))) this.closeDetails();
+      if (!latest || (this.editor && !canWrite(snapshot, latest))) this.closeDetails();
       else if (latest.version !== current.version && !this.editor?.dirty) this.showDetails({ task: latest });
     }
     nav.empty();
@@ -339,6 +336,7 @@ export class PendingView extends ItemView {
       button.createSpan({ text: name });
     }
     const filter = this.taskFilter;
+    if (store.unconfirmedId) retrySaveButton(center, store, store.unconfirmedId);
     if (store.error) status(center, store);
     const results = center.createDiv({ cls: "pending-results" });
     const optionsKey = viewOptionsKey(this.selected, layout);
