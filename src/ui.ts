@@ -5,7 +5,7 @@ import { QuickAdd } from "./quick-add";
 import { artwork } from "./artwork";
 import { draggable } from "./drag";
 import { creation } from "./list-actions";
-import { App, Menu, Modal, Notice, Setting, setIcon } from "obsidian";
+import { App, Menu, Modal, Notice, Scope, Setting, setIcon } from "obsidian";
 import { canWrite, describeError, type Container, type Snapshot, type Task } from "./api";
 import { completionCheckbox } from "./completion";
 import { ordered } from "./navigation";
@@ -34,6 +34,21 @@ export function status(parent: HTMLElement, store: PendingStore): void {
   const message = store.error
     || "Loading Pending…";
   parent.createEl("p", { text: message, cls: "pending-status", attr: { role: "status" } });
+}
+
+export function retrySaveButton(parent: HTMLElement, store: PendingStore, id: string, done?: () => void): void {
+  const button = parent.createEl("button", { text: "Retry previous save", attr: { type: "button" } });
+  setIcon(button.createSpan({ prepend: true, cls: "pending-leading-icon" }), "refresh-cw");
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await store.retrySave(id);
+      new Notice("Previous save confirmed in Pending.");
+      done?.();
+    } catch (error) {
+      new Notice(describeError(error));
+    } finally { button.disabled = false; }
+  };
 }
 
 export function copyReference(reference: Reference): void {
@@ -111,15 +126,39 @@ export interface RowOptions {
   location?: string;
 }
 
+// Store notifications rebuild task rows. Reattach active editors only to still-writable
+// copies of the same task. Their original version and expected title stay intact.
+export function refreshTaskRows(root: HTMLElement, store: PendingStore, render: () => void): void {
+  const editors = Array.from(root.querySelectorAll<HTMLElement>(".pending-inline-rename"));
+  const focused = root.doc.activeElement;
+  const drafts = editors.map(editor => {
+    const row = editor.closest<HTMLElement>("[data-task]")!;
+    const selector = `[data-task="${CSS.escape(row.dataset.task!)}"]`;
+    return { editor, selector, index: Array.from(root.querySelectorAll(selector)).indexOf(row), id: row.dataset.task };
+  });
+  render();
+  const snapshot = store.snapshot;
+  if (!snapshot) return;
+  for (const { editor, selector, index, id } of drafts) {
+    if (editor.isConnected) continue;
+    const task = snapshot.tasks.find(item => item.id === id);
+    if (!task || !canWrite(snapshot, task)) continue;
+    const host = root.querySelectorAll(selector)[index]?.querySelector(".pending-row-body");
+    if (!host) continue;
+    host.appendChild(editor);
+    if (focused && editor.contains(focused)) (focused as HTMLElement).focus({ preventScroll: true });
+  }
+}
+
 function editTitle(host: HTMLElement, task: Task, store: PendingStore): void {
   if (host.querySelector("input")) return;
-  const original = Array.from(host.children);
-  host.empty();
-  const field = host.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title" } });
+  const editor = host.createDiv({ cls: "pending-inline-rename" });
+  const field = editor.createEl("input", { attr: { type: "text", maxlength: "500", "aria-label": "Task title" } });
   field.value = task.title;
   const cancel = () => {
-    host.replaceChildren(...original);
-    host.querySelector("button")?.focus();
+    const body = editor.parentElement;
+    editor.remove();
+    body?.querySelector("button")?.focus();
   };
   const save = async () => {
     const value = field.value.trim();
@@ -148,8 +187,8 @@ function editTitle(host: HTMLElement, task: Task, store: PendingStore): void {
       else cancel();
     }
   });
-  iconButton(host, "check", "Save title", () => { void save(); });
-  iconButton(host, "x", "Cancel rename", cancel);
+  iconButton(editor, "check", "Save title", () => { void save(); });
+  iconButton(editor, "x", "Cancel rename", cancel);
   field.focus();
   field.select();
 }
@@ -170,9 +209,7 @@ export function renderTask(
     if (options.select) options.select(task);
     else new TaskEditor(app, store, snapshot, { task }, row).open();
   };
-  const title = writable || options.select
-    ? body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } })
-    : body.createSpan({ cls: "pending-task-name" });
+  const title = body.createEl("button", { cls: "pending-task-name", attr: { type: "button" } });
   title.createSpan({ text: task.title });
   if (task.description && parent.closest(".pending-task-list")) {
     title.createSpan({ cls: "pending-task-snippet", text: task.description });
@@ -220,11 +257,15 @@ export function renderTask(
       .onClick(() => { window.open(store.taskUrl(task.id), "_blank", "noopener,noreferrer"); }));
     return actions;
   };
-  title.addEventListener("keydown", (event) => {
-    if (writable && event.key === "F2") {
-      event.preventDefault();
+  if (writable) title.addEventListener("focus", () => {
+    // Obsidian handles its Rename file shortcut before DOM keydown listeners.
+    const scope = new Scope(app.scope);
+    scope.register([], "F2", () => {
       editTitle(body, task, store);
-    }
+      return false;
+    });
+    app.keymap.pushScope(scope);
+    title.addEventListener("blur", () => app.keymap.popScope(scope), { once: true });
   });
   row.addEventListener("contextmenu", (event) => {
     if (body.querySelector("input")) return;

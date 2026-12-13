@@ -86,7 +86,16 @@ function pathName(record: Container, byId: Map<string, Container>): string {
   return segments.join(" / ");
 }
 
+export function readOnlyTask(host: HTMLElement, task: Task, store: PendingStore): void {
+  const info = host.createDiv({ cls: "pending-readonly" });
+  info.createEl("h3", { text: task.title });
+  info.createEl("p", { text: task.description });
+  info.createEl("a", { text: "Open in Pending", href: store.taskUrl(task.id),
+    attr: { target: "_blank", rel: "noopener noreferrer" } });
+}
+
 export class TaskEditor extends Modal {
+  private unsubscribe?: () => void;
   constructor(app: App, private readonly store: PendingStore, private readonly snapshot: Snapshot,
     private readonly target: TaskEditorTarget, source: HTMLElement) {
     super(app);
@@ -96,10 +105,31 @@ export class TaskEditor extends Modal {
   onOpen(): void {
     this.setTitle(this.target.task ? this.target.task.title : this.target.parent ? "Add subtask" : "Add task");
     this.modalEl.addClass("pending-task-editor-modal");
-    new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl, this.titleEl);
+    const task = this.target.task;
+    const updateAccess = () => {
+      const current = this.store.snapshot;
+      if (!current || current.capabilities.device_id !== this.snapshot.capabilities.device_id) {
+        this.close();
+        return false;
+      }
+      if (task) {
+        const latest = current.tasks.find(item => item.id === task.id);
+        if (!latest) { this.close(); return false; }
+        if (!canWrite(current, latest)) {
+          this.setTitle("Task details");
+          this.contentEl.empty();
+          readOnlyTask(this.contentEl, latest, this.store);
+          return false;
+        }
+      }
+      return true;
+    };
+    this.unsubscribe = this.store.subscribe(updateAccess);
+    if (updateAccess()) new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl, this.titleEl);
   }
 
   onClose(): void {
+    this.unsubscribe?.();
     this.contentEl.empty();
   }
 }
@@ -158,7 +188,7 @@ export class TaskForm {
     const locationField = setting(taskFields, "list", "List");
     locationField.settingEl.addClass("pending-property-list");
     const location = select(locationField, "List",
-      locations.length ? locations.map((item) => [item.id, pathName(item, byId)]) : [["", "Current list"]],
+      list && locations.length ? locations.map((item) => [item.id, pathName(item, byId)]) : [["", "Current list"]],
       list?.id ?? "");
     location.disabled = !list;
     const parentPicker = select(setting(subtasks, "git-branch", "Parent task"), "Parent task", [], "");

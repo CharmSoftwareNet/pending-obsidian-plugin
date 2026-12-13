@@ -628,7 +628,17 @@ body:not(.is-mobile) .workspace-split.mod-right-split .view-content.pending-work
   align-items: center;
 }
 
-.pending-row-body > input {
+.pending-task-row .pending-row-body:has(> .pending-inline-rename) > .pending-task-name {
+  display: none;
+}
+
+.pending-inline-rename {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.pending-inline-rename > input {
   flex: 1;
   min-width: 0;
 }

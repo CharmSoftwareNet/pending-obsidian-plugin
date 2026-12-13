@@ -88,3 +88,12 @@ test("reopens an ordinary task before changing its status", () => {
   });
   assert.deepEqual(result.map(({ type }) => type), ["task.reopen", "task.stage"]);
 });
+
+test("a scoped task with a hidden list can be renamed without moving it or detaching its parent", () => {
+  const hidden = { ...task, container_id: null, parent_id: "shared-parent" };
+  const plan = taskEditPlan({ ...source, task: hidden, list: null }, {
+    ...draft, title: "Renamed", containerId: "another-writable-list", parentId: null,
+  });
+  assert.deepEqual(plan.map(command => command.type), ["task.update"]);
+  assert.deepEqual(plan[0].patch, { title: "Renamed" });
+});
