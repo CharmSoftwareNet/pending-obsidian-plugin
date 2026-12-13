@@ -1,3 +1,4 @@
+import { displaySchedule } from "./display-schedule";
 import { inheritAppearance } from "./appearance";
 import { App, Modal, Notice, setIcon } from "obsidian";
 import { describeError, taskCompletion, type Task } from "./api";
@@ -72,7 +73,8 @@ export function completionCheckbox(row: HTMLElement, task: Task, writable: boole
       await store.mutate(taskCompletion(task));
       const updated = store.snapshot?.tasks.find((item) => item.id === task.id);
       if (task.recurrence && !done && updated && updated.occurrence_id !== task.occurrence_id) {
-        new Notice("Occurrence completed." + (updated.scheduled?.date ? " Next scheduled for " + displayDay(updated.scheduled.date) + "." : ""));
+        const next = displaySchedule(updated, store.snapshot?.capabilities.account_timezone);
+        new Notice("Occurrence completed." + (next ? " Next scheduled for " + displayDay(next.date) + "." : ""));
       }
     } catch (error) {
       new Notice(describeError(error));

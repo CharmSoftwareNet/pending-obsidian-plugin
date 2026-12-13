@@ -106,6 +106,7 @@ export class TaskEditor extends Modal {
     this.setTitle(this.target.task ? this.target.task.title : this.target.parent ? "Add subtask" : "Add task");
     this.modalEl.addClass("pending-task-editor-modal");
     const task = this.target.task;
+    let editor: TaskForm | undefined;
     const updateAccess = () => {
       const current = this.store.snapshot;
       if (!current || current.capabilities.device_id !== this.snapshot.capabilities.device_id) {
@@ -115,17 +116,26 @@ export class TaskEditor extends Modal {
       if (task) {
         const latest = current.tasks.find(item => item.id === task.id);
         if (!latest) { this.close(); return false; }
-        if (!canWrite(current, latest)) {
+        if (!canWrite(current, latest) && !(this.store.offline && editor)) {
+          editor = undefined;
           this.setTitle("Task details");
           this.contentEl.empty();
           readOnlyTask(this.contentEl, latest, this.store);
           return false;
         }
       }
+      if (!task && this.target.list && !this.store.offline) {
+        const destination = current.containers.find(item => item.id === this.target.list!.id);
+        if (!destination || !canWrite(current, destination)) { this.close(); return false; }
+      }
+      editor?.updateActions();
       return true;
     };
     this.unsubscribe = this.store.subscribe(updateAccess);
-    if (updateAccess()) new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close()).mount(this.contentEl, this.titleEl);
+    if (updateAccess()) {
+      editor = new TaskForm(this.app, this.store, this.snapshot, this.target, () => this.close());
+      editor.mount(this.contentEl, this.titleEl);
+    }
   }
 
   onClose(): void {
@@ -135,6 +145,7 @@ export class TaskEditor extends Modal {
 }
 
 export class TaskForm {
+  updateActions = () => {};
   dirty = false;
   saving = false;
   private readonly newId = crypto.randomUUID();
@@ -258,7 +269,7 @@ export class TaskForm {
     const time = input(setting(scheduleFields, "clock", "Time"), "Time", "time", task?.scheduled?.time ?? "");
     time.step = "1";
     const zone = input(setting(scheduleFields, "globe", "Time zone"), "Time zone", "text",
-      task?.scheduled?.timezone ?? task?.scheduled_timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"));
+      task?.scheduled?.timezone ?? task?.scheduled_timezone ?? snapshot.capabilities.account_timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"));
     const duration = input(setting(scheduleFields, "timer", "Duration in minutes"), "Duration in minutes", "number",
       task?.scheduled?.duration_minutes?.toString());
     duration.min = "1";
@@ -441,6 +452,17 @@ export class TaskForm {
       text: task ? "Save" : "Add task", cls: "mod-cta is-primary", attr: { type: "submit" },
     }), task ? "check" : "plus");
 
+    this.updateActions = () => {
+      const blocked = this.saving || store.offline;
+      save.disabled = blocked;
+      save.title = store.offline ? "Reconnect to save your changes." : "";
+      if (trash) trash.disabled = blocked;
+      if (addSubtask) addSubtask.disabled = blocked;
+      cancel.disabled = this.saving;
+      fields.disabled = this.saving;
+    };
+    this.updateActions();
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (save.disabled) return;
@@ -490,10 +512,8 @@ export class TaskForm {
         };
       }
       error.empty();
-      const controls = [save, cancel, trash, addSubtask].filter((control): control is HTMLButtonElement => control !== null);
       this.saving = true;
-      fields.disabled = true;
-      for (const control of controls) control.disabled = true;
+      this.updateActions();
       try {
         const plan = taskEditPlan({ task: task ?? null, list, stages, newId: this.newId, newOccurrenceId: this.newOccurrenceId }, draft);
         if (plan.length) {
@@ -504,9 +524,8 @@ export class TaskForm {
       } catch (reason) {
         error.setText(describeError(reason));
         this.saving = false;
-        fields.disabled = false;
+        this.updateActions();
         if (draft.repeat === "replace" && !date.value) { scheduleFields.open = true; date.focus(); }
-        for (const control of controls) control.disabled = false;
       }
     });
     (rename ?? title).focus({ preventScroll: true });

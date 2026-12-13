@@ -4,7 +4,7 @@ import { buildSync } from "esbuild";
 
 const mod = { exports: {} };
 const { outputFiles } = buildSync({
-  stdin: { contents: 'export * from "./src/view-groups"; export * from "./src/view-options"; export * from "./src/month"; export * from "./src/today-calendar";',
+  stdin: { contents: 'export * from "./src/display-schedule"; export * from "./src/task-filters"; export * from "./src/forecasts"; export * from "./src/view-groups"; export * from "./src/view-options"; export * from "./src/month"; export * from "./src/today-calendar";',
     resolveDir: process.cwd() },
   bundle: true, external: ["obsidian"], format: "cjs", write: false,
 });
@@ -62,7 +62,7 @@ test("Today places untimed tasks in All day and timed tasks in their hourly cell
   const root = node(), placed = [];
   todayCalendar(root, today, [{ ...next, scheduled: { ...next.scheduled, date: today } }, { ...next, id: "all-day", scheduled: { date: today } },
     { ...next, id: "early", scheduled: { date: today, time: "10:15:00" } }],
-    (event, task) => placed.push([event.parentElement.parentElement, task.id]));
+    (event, task) => placed.push([event.parentElement.parentElement, task.id]), undefined, undefined, next.scheduled.timezone);
   const [, allDay, hours] = root.children;
   assert.equal(hours.children.length, 24);
   assert.deepEqual(placed.map(([row, id]) => [row === allDay ? "All day" : hours.children.indexOf(row), id]),
@@ -95,6 +95,36 @@ test("group changes preserve dates, existing labels and expected values, with no
   assert.equal(change("scheduled_date", "", next).patch.scheduled, null);
   assert.equal(change("scheduled_date", "", { ...next, recurrence: {} }), undefined);
   assert.equal(change("priority", "3", { ...task, effective_role: "viewer" }), undefined);
+});
+
+test("Today, saved queries, date groups and forecasts use the account day without changing source dates", () => {
+  const { accountDay, displaySchedule, tasksForView, futureDates } = mod.exports;
+  const zone = "America/New_York", saturday = "2026-12-12", sunday = "2026-12-13";
+  const timed = { ...next, scheduled: { ...next.scheduled, date: sunday, time: "01:00:00" },
+    scheduled_instant: sunday + "T01:00:00Z" };
+  const untimed = { ...timed, scheduled: { ...timed.scheduled, time: null } };
+  assert.equal(accountDay(zone, Date.parse(timed.scheduled_instant)), saturday);
+  assert.deepEqual(tasksForView([untimed, timed], "today", saturday, "", "scheduled", paths, zone), [timed]);
+  assert.equal(displaySchedule(timed, zone).time, "20:00:00");
+  assert.equal(displaySchedule(untimed, zone).date, sunday);
+  const groups = groupTasks("scheduled_date", [timed, untimed], saturday, saturday, true, paths, undefined, [], zone);
+  assert.deepEqual(groups.find(g => g.value === saturday).tasks, [timed]);
+  assert.deepEqual(groups.find(g => g.value === sunday).tasks, [untimed]);
+  const moved = groupChange("scheduled_date", { value: sunday, tasks: [] }, timed,
+    { ...snapshot, capabilities: { ...snapshot.capabilities, account_timezone: zone } });
+  assert.deepEqual(moved.patch.scheduled, { ...timed.scheduled, date: "2026-12-14" });
+  const forecast = futureDates({ next: [{ date: "2026-12-14", time: "01:00:00", timezone: "UTC" }] }, timed, zone);
+  assert.deepEqual(forecast, [{ date: sunday, time: "20:00:00", estimated: false }]);
+  assert.equal(timed.scheduled.date, sunday);
+  assert.equal(timed.scheduled.time, "01:00:00");
+});
+
+test("DST folds use the server instant and older timed records follow Pending's fold and gap rules", () => {
+  const { displayedTime } = mod.exports;
+  const source = "America/New_York";
+  assert.equal(displayedTime("2026-11-01", "01:30:00", source, "UTC").time, "05:30:00");
+  assert.equal(displayedTime("2026-11-01", "01:30:00", source, "UTC", "2026-11-01T06:30:00Z").time, "06:30:00");
+  assert.equal(displayedTime("2026-03-08", "02:30:00", source, "UTC").time, "07:30:00");
 });
 
 test("calendar periods cross leap day, month and year boundaries", () => {

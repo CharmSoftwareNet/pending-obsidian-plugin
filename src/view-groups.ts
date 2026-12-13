@@ -1,3 +1,4 @@
+import { displaySchedule, sourceDayForDrop } from "./display-schedule";
 import { canWrite, type Mutation, type Snapshot, type Task } from "./api";
 import { workspaceNavigation } from "./navigation";
 import { moveToList } from "./list-actions";
@@ -15,7 +16,7 @@ export interface TaskGroup {
 }
 
 export function groupTasks(field: Group, tasks: Task[], today: string, start: string, upcoming: boolean,
-  paths: Map<string, string>, actor?: string, scope: string[] = []): TaskGroup[] {
+  paths: Map<string, string>, actor?: string, scope: string[] = [], zone?: string): TaskGroup[] {
   const group = (name: string, value: string, matches: (task: Task) => boolean) =>
     ({ name, value, tasks: tasks.filter(matches) });
   switch (field) {
@@ -42,11 +43,11 @@ export function groupTasks(field: Group, tasks: Task[], today: string, start: st
       return result;
     }
     case "scheduled_date": {
-      const buckets: TaskGroup[] = upcomingGroups(tasks, today, start, upcoming ? 8 : 7)
+      const buckets: TaskGroup[] = upcomingGroups(tasks, today, start, upcoming ? 8 : 7, zone)
         .map(({ name, date, tasks }) => ({ name, value: date, tasks }));
       if (!upcoming) {
         const index = buckets.findIndex(item => item.name === "Overdue") + 1;
-        const history = tasks.filter(t => t.stage_category === "done" && t.scheduled && t.scheduled.date < today);
+        const history = tasks.filter(t => t.stage_category === "done" && t.scheduled && displaySchedule(t, zone)!.date < today);
         const undated = group("No date", "", task => !task.scheduled);
         buckets.splice(index, 0, ...(history.length ? [{ name: "Completed earlier", tasks: history }] : []), undated);
       }
@@ -70,9 +71,12 @@ export function groupChange(field: Group, target: TaskGroup, task: Task, snapsho
     return moveToList(snapshot, task, list);
   }
   if (field === "scheduled_date") {
-    if (task.turn_taking || (!value && task.recurrence) || (task.scheduled?.date ?? "") === value) return;
+    const zone = snapshot.capabilities.account_timezone;
+    if (task.turn_taking || (!value && task.recurrence) || (displaySchedule(task, zone)?.date ?? "") === value) return;
+    const date = value && task.scheduled ? sourceDayForDrop(task.scheduled, value, zone) : value;
+    if (date === undefined) return;
     const scheduled = value ? { time: null, duration_minutes: null,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...task.scheduled, date: value } : null;
+      timezone: zone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...task.scheduled, date } : null;
     return { ...base, type: "task.schedule", expected_fields: {}, patch: { occurrence_id: task.occurrence_id, scheduled } };
   }
   if (field === "priority") {

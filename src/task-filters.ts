@@ -1,3 +1,4 @@
+import { displaySchedule } from "./display-schedule";
 import type { Schedule, Task } from "./api";
 
 export const taskFilters = {
@@ -56,10 +57,10 @@ export function scheduleLabel({ date, time }: Schedule, today = localDay()): str
 }
 
 export function tasksForView(tasks: Task[], view: string, today: string,
-  query: string, sort: TaskSort, names: Map<string, string>): Task[] {
+  query: string, sort: TaskSort, names: Map<string, string>, zone?: string): Task[] {
   const search = query.trim().toLocaleLowerCase();
   const matching = tasks.filter((task) => {
-    const date = task.scheduled?.date;
+    const date = displaySchedule(task, zone)?.date;
     if (search && ![task.title, task.description, names.get(task.container_id ?? ""), task.assignee_display,
       ...(task.labels ?? []).map((tag) => tag.name)].some((value) => value?.toLocaleLowerCase().includes(search))) return false;
     switch (view) {
@@ -73,9 +74,10 @@ export function tasksForView(tasks: Task[], view: string, today: string,
   return matching.sort((a, b) => {
     if (sort === "priority") return (b.priority ?? 0) - (a.priority ?? 0);
     if (sort === "title") return a.title.localeCompare(b.title, undefined, { numeric: true });
-    if (!a.scheduled || !b.scheduled) return Number(!!b.scheduled) - Number(!!a.scheduled);
-    return a.scheduled.date.localeCompare(b.scheduled.date)
-      || (a.scheduled.time ?? "").localeCompare(b.scheduled.time ?? "");
+    const first = displaySchedule(a, zone), second = displaySchedule(b, zone);
+    if (!first || !second) return Number(!!second) - Number(!!first);
+    return first.date.localeCompare(second.date)
+      || (first.time ?? "").localeCompare(second.time ?? "");
   });
 }
 
@@ -85,15 +87,16 @@ export function shiftDay(day: string, delta: number): string {
   return localDay(date);
 }
 
-export function upcomingGroups(tasks: Task[], today: string, start: string, dayCount = 8) {
+export function upcomingGroups(tasks: Task[], today: string, start: string, dayCount = 8, zone?: string) {
+  const dayOfTask = (task: Task) => displaySchedule(task, zone)?.date;
   const first = start < today ? today : start;
   const groups: { name: string; date?: string; tasks: Task[] }[] = [];
-  const past = tasks.filter((task) => task.scheduled && task.scheduled.date < today && task.stage_category !== "done");
+  const past = tasks.filter((task) => task.scheduled && dayOfTask(task)! < today && task.stage_category !== "done");
   const ongoing = past.filter((task) => task.scheduled_instant &&
     Date.parse(task.scheduled_instant) + (task.scheduled?.duration_minutes ?? 0) * 60000 > Date.now());
   if (ongoing.length) groups.push({ name: "In progress", tasks: ongoing });
   groups.push({ name: "Overdue", tasks: past.filter((task) => !ongoing.includes(task)) });
-  const earlier = tasks.filter((task) => task.scheduled && task.scheduled.date >= today && task.scheduled.date < first);
+  const earlier = tasks.filter((task) => task.scheduled && dayOfTask(task)! >= today && dayOfTask(task)! < first);
   if (earlier.length) groups.push({ name: "Earlier", tasks: earlier });
   for (let i = 0; i < dayCount; i++) {
     const date = shiftDay(first, i);
@@ -101,9 +104,9 @@ export function upcomingGroups(tasks: Task[], today: string, start: string, dayC
     const relative = date === today ? "Today" : date === shiftDay(today, 1) ? "Tomorrow"
       : day.toLocaleDateString(undefined, { weekday: "long" });
     const name = day.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " - " + relative;
-    groups.push({ name, date, tasks: tasks.filter((task) => task.scheduled?.date === date) });
+    groups.push({ name, date, tasks: tasks.filter((task) => dayOfTask(task) === date) });
   }
   const end = shiftDay(first, dayCount - 1);
-  groups.push({ name: "Later", tasks: tasks.filter((task) => task.scheduled && task.scheduled.date > end) });
+  groups.push({ name: "Later", tasks: tasks.filter((task) => task.scheduled && dayOfTask(task)! > end) });
   return groups;
 }

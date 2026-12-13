@@ -43,8 +43,8 @@ export function parseReference(source: string): Reference | null {
   return query;
 }
 
-export function queryTasks(tasks: Task[], query: Query, paths: Map<string, string>, today = localDay()) {
-  return tasksForView(tasks, query.id, today, query.search ?? "", "scheduled", paths).filter(task =>
+export function queryTasks(tasks: Task[], query: Query, paths: Map<string, string>, today = localDay(), zone?: string) {
+  return tasksForView(tasks, query.id, today, query.search ?? "", "scheduled", paths, zone).filter(task =>
     (!query.list || task.container_id === query.list) &&
     (query.priority === undefined || (task.priority ?? 0) === query.priority) &&
     (!query.tag || task.labels?.some(tag => tag.name.toLocaleLowerCase() === query.tag!.toLocaleLowerCase())));

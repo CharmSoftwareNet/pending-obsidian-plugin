@@ -18,7 +18,7 @@ function fixture(task = daily, writable = true) {
   new Function("module", "require", bundled)(mod, () => ({ Modal, Notice }));
   const input = { isConnected: true, addEventListener(name, handler) { events[name] = handler; } };
   const store = {
-    snapshot: { tasks: [task] },
+    snapshot: { tasks: [task], capabilities: {} },
     async mutate(command) {
       writes.push(command);
       this.snapshot.tasks = [{ ...task, occurrence_id: "next", scheduled: { date: "2020-01-02" } }];

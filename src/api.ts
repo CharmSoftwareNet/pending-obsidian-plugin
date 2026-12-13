@@ -107,6 +107,7 @@ export interface Task extends RecordBase {
 
 export interface Capabilities {
   device_id: string;
+  account_timezone?: string;
   scopes: string[];
   stages: Stage[];
   sponsor_actor_id?: string;
@@ -199,10 +200,10 @@ export class PendingApi {
     return { capabilities, containers, tasks };
   }
 
-  async forecasts(task: Task) {
+  async forecasts(task: Task, zone?: string) {
     const request = previewRequest(task);
     if (!request) return [];
-    return futureDates(await this.request<PreviewResponse>("recurrence/preview", JSON.stringify(request)), task);
+    return futureDates(await this.request<PreviewResponse>("recurrence/preview", JSON.stringify(request)), task, zone);
   }
 
   async comments(taskId: string): Promise<TaskComment[]> {

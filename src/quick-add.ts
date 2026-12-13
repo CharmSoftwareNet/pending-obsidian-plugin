@@ -6,7 +6,7 @@ import type { Surface } from "./appearance";
 import { attachPicker } from "./calendar";
 import { captureLists, capturePlan } from "./capture";
 import type { PendingStore } from "./store";
-import { localDay } from "./task-filters";
+import { accountDay } from "./display-schedule";
 
 export class ListPicker extends FuzzySuggestModal<Container> {
   constructor(app: App, private readonly lists: Container[], private readonly paths: Map<string, string>,
@@ -76,27 +76,27 @@ function choice(host: HTMLElement, symbol: string, label: string, values: string
   return () => current;
 }
 
-function schedule(app: App, options: HTMLElement, host: HTMLElement, initial: string) {
+function schedule(app: App, options: HTMLElement, host: HTMLElement, initial: string, zone?: string) {
   const { button, display } = chip(options, "calendar", "Date & time");
   const panel = host.createDiv({ cls: "pending-capture-schedule" });
   panel.hidden = true;
   const field = (type: "date" | "time", label: string) => {
     const shell = panel.createDiv({ cls: "pending-editor-control" });
     const input = shell.createEl("input", { attr: { type, "aria-label": label } });
-    attachPicker(app, input);
+    attachPicker(app, input, () => zone);
     return input;
   };
   const date = field("date", "Scheduled date");
   const time = field("time", "Scheduled time");
   date.value = initial;
   const refresh = () => {
-    const day = date.value === localDay() ? "Today" : date.value
+    const day = date.value === accountDay(zone) ? "Today" : date.value
       ? new Date(date.value + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
     display(day ? [day, time.value].filter(Boolean).join(" ") : "Date & time", !!day);
   };
   refresh();
   date.onchange = () => { if (!date.value) time.value = ""; refresh(); };
-  time.onchange = () => { if (time.value && !date.value) date.value = localDay(); refresh(); };
+  time.onchange = () => { if (time.value && !date.value) date.value = accountDay(zone); refresh(); };
   button.setAttribute("aria-expanded", "false");
   button.onclick = () => {
     panel.hidden = !panel.hidden;
@@ -157,7 +157,7 @@ export class QuickAdd extends Modal {
       const { lists, paths } = captureLists(store.snapshot);
       new ListPicker(this.app, lists, paths, (list) => setList(list, paths)).open();
     };
-    const { date, time } = schedule(this.app, options, fields, this.date);
+    const { date, time } = schedule(this.app, options, fields, this.date, snapshot.capabilities.account_timezone);
     const priority = choice(options, "zap", "Priority", ["Priority", "Low", "Medium", "High"], 0);
     const actor = snapshot.capabilities.sponsor_actor_id;
     const assign = actor ? choice(options, "user-round", "Assignee", ["Unassigned", "Me"], 1) : () => 0;

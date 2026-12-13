@@ -1,3 +1,4 @@
+import { accountDay } from "./display-schedule";
 import { inheritAppearance } from "./appearance";
 import { App, Modal, setIcon } from "obsidian";
 import type { Period } from "./view-options";
@@ -14,7 +15,7 @@ function tool(host: HTMLElement, icon: string, label: string, click: () => void,
 }
 
 export function monthGrid(host: HTMLElement, month: string, go: (month: string) => void,
-  fill: (cell: HTMLElement, date: string) => void, picker = false, period: Period = "month"): void {
+  fill: (cell: HTMLElement, date: string) => void, picker = false, period: Period = "month", today = localDay()): void {
   const header = host.createDiv({ cls: "pending-month-header" });
   const dates = periodDays(month, period);
   const span = period === "month" ? 7 : dates.length;
@@ -26,11 +27,10 @@ export function monthGrid(host: HTMLElement, month: string, go: (month: string) 
   const move = (step: number) => go(period === "month" ? shiftMonth(month, step) : shiftDay(month, step * span));
   const unit = period === "three-days" ? "3 days" : period;
   tool(header, "chevron-left", "Previous " + unit, () => move(-1));
-  if (!picker) tool(header, "calendar-check", "Go to today", () => go(localDay()), "Today");
+  if (!picker) tool(header, "calendar-check", "Go to today", () => go(today), "Today");
   tool(header, "chevron-right", "Next " + unit, () => move(1));
   const grid = host.createDiv({ cls: "pending-month" });
   grid.dataset.period = period;
-  const today = localDay();
   for (const iso of dates.slice(0, span)) grid.createSpan({ text: new Date(iso + "T12:00:00").toLocaleDateString(undefined,
     { weekday: "short" }) });
   for (const date of dates) {
@@ -42,7 +42,7 @@ export function monthGrid(host: HTMLElement, month: string, go: (month: string) 
 }
 
 class SchedulePicker extends Modal {
-  constructor(app: App, private input: HTMLInputElement) { super(app); }
+  constructor(app: App, private input: HTMLInputElement, private zone?: string) { super(app); }
   onOpen(): void {
     const field = this.input;
     inheritAppearance(this.modalEl, field);
@@ -54,6 +54,7 @@ class SchedulePicker extends Modal {
     this.modalEl.addClass("pending-schedule-picker");
     const body = this.contentEl.createDiv();
     if (field.type === "date") {
+      const today = accountDay(this.zone);
       this.setTitle(field.getAttribute("aria-label") || "Choose date");
       const render = (date: string) => {
         body.empty();
@@ -61,14 +62,12 @@ class SchedulePicker extends Modal {
           const button = cell.createEl("button", { text: String(Number(iso.slice(-2))),
             attr: { type: "button", "aria-label": iso, "aria-pressed": String(iso === field.value) } });
           button.onclick = () => choose(iso);
-        }, true);
+        }, true, "month", today);
       };
-      render(field.value || localDay());
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
+      render(field.value || today);
       const footer = this.contentEl.createDiv({ cls: "modal-button-container" });
-      tool(footer, "calendar-check", "Choose today", () => choose(localDay()), "Today");
-      tool(footer, "calendar-plus", "Choose tomorrow", () => choose(localDay(tomorrow)), "Tomorrow");
+      tool(footer, "calendar-check", "Choose today", () => choose(today), "Today");
+      tool(footer, "calendar-plus", "Choose tomorrow", () => choose(shiftDay(today, 1)), "Tomorrow");
       tool(footer, "x", "Clear date", () => choose(""), "Clear");
     } else {
       this.setTitle("Choose time");
@@ -87,8 +86,8 @@ class SchedulePicker extends Modal {
   }
 }
 
-export function attachPicker(app: App, input: HTMLInputElement): () => void {
+export function attachPicker(app: App, input: HTMLInputElement, zone?: () => string | undefined): () => void {
   const button = tool(input.parentElement!, input.type === "date" ? "calendar" : "clock",
-    "Choose " + input.getAttribute("aria-label")!.toLowerCase(), () => new SchedulePicker(app, input).open());
+    "Choose " + input.getAttribute("aria-label")!.toLowerCase(), () => new SchedulePicker(app, input, zone?.()).open());
   return () => { button.disabled = input.disabled; };
 }

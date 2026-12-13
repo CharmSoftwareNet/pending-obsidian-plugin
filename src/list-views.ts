@@ -1,3 +1,4 @@
+import { displaySchedule } from "./display-schedule";
 import { fillForecasts, forecastRow, type Forecast } from "./forecasts";
 import { App } from "obsidian";
 import { type Container, type Snapshot, type Task } from "./api";
@@ -9,7 +10,7 @@ import type { PendingStore } from "./store";
 import { permittedStages } from "./task-edit";
 import { groupChange, groupTasks } from "./view-groups";
 import type { ViewOptions } from "./view-options";
-import { localDay, shiftDay, type TaskFilter } from "./task-filters";
+import { shiftDay, type TaskFilter } from "./task-filters";
 import { iconButton, renderTask, renderTaskTree, type RowOptions } from "./ui";
 
 export const layouts = {
@@ -22,11 +23,12 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
   month: string, go: (date: string) => void, add: ((date: string) => void) | undefined, checkEdit: (task: Task) => void,
   settings: ViewOptions, paths: Map<string, string>, scope: string[], expandedOverdue = new Set<string>(), openUpcoming?: () => void): void {
   let visible = tasks.filter((task) => filter === "all" || (task.stage_category === "done") === (filter === "completed"));
-  const today = localDay();
+  const today = store.today;
+  const zone = snapshot.capabilities.account_timezone;
   let past: Task[] = [];
   if (layout === "calendar" && (view === "today" || view === "upcoming")) {
-    if (settings.overdue) past = visible.filter(task => task.scheduled && task.scheduled.date < today && task.stage_category !== "done");
-    visible = visible.filter(task => task.scheduled && task.scheduled.date >= today);
+    if (settings.overdue) past = visible.filter(task => task.scheduled && displaySchedule(task, zone)!.date < today && task.stage_category !== "done");
+    visible = visible.filter(task => task.scheduled && displaySchedule(task, zone)!.date >= today);
   }
   const card = (parent: HTMLElement, task: Task) => {
     const box = parent.createDiv({ cls: "pending-card" });
@@ -34,7 +36,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
     if (task.description) box.createDiv({ cls: "pending-card-description", text: task.description });
   };
   const groups = (start: string, upcoming: boolean) => groupTasks(settings.group, visible, today, start,
-    upcoming, paths, snapshot.capabilities.sponsor_actor_id, scope);
+    upcoming, paths, snapshot.capabilities.sponsor_actor_id, scope, zone);
   if (layout === "grid") {
     const surface = host.createDiv({ cls: "pending-grid-surface" });
     surface.style.setProperty("zoom", settings.zoom + "%");
@@ -104,7 +106,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
   } else {
     const days = new Map<string, Task[]>();
     for (const task of visible) {
-      const key = task.scheduled?.date ?? "";
+      const key = displaySchedule(task, zone)?.date ?? "";
       if (!days.has(key)) days.set(key, []);
       days.get(key)!.push(task);
     }
@@ -122,7 +124,7 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
       };
     }
     if (view === "today") {
-      todayCalendar(calendar, today, days.get(today) ?? [], (cell, task) => renderTask(cell, task, snapshot, store, app, options), add, openUpcoming);
+      todayCalendar(calendar, today, days.get(today) ?? [], (cell, task) => renderTask(cell, task, snapshot, store, app, options), add, openUpcoming, zone);
       return;
     }
     const agenda = host.createDiv({ cls: "pending-agenda" });
@@ -152,11 +154,12 @@ export function renderCards(host: HTMLElement, layout: Exclude<Layout, "list">, 
       count.onclick = () => group.scrollIntoView({ block: "nearest" });
       for (const task of scheduled) {
         const entry = cell.createDiv();
-        if (task.scheduled?.time) entry.createSpan({ cls: "pending-day-time", text: task.scheduled.time.slice(0, 5) });
+        const time = displaySchedule(task, zone)?.time;
+        if (time) entry.createSpan({ cls: "pending-day-time", text: time.slice(0, 5) });
         renderTask(entry, task, snapshot, store, app, options);
         renderTask(group, task, snapshot, store, app, options);
       }
-    }, false, settings.period);
+    }, false, settings.period, today);
     if (filter !== "completed") void fillForecasts(calendar, store, tasks, slots);
     if (days.has("")) {
       const unscheduled = host.createEl("details", { cls: "pending-unscheduled" });

@@ -1,8 +1,9 @@
+import { displaySchedule } from "./display-schedule";
 import type { Task } from "./api";
 import { iconButton } from "./ui";
 
 export function todayCalendar(host: HTMLElement, today: string, tasks: Task[], render: (cell: HTMLElement, task: Task) => void,
-  add?: (date: string) => void, upcoming?: () => void): void {
+  add?: (date: string) => void, upcoming?: () => void, zone?: string): void {
   const header = host.createDiv({ cls: "pending-month-header" });
   header.createEl("strong", { text: new Date(today + "T12:00:00").toLocaleDateString(undefined,
     { weekday: "long", month: "long", day: "numeric" }) });
@@ -22,8 +23,9 @@ export function todayCalendar(host: HTMLElement, today: string, tasks: Task[], r
   const hours = Array.from({ length: 24 }, (_, hour) => row(timeline,
     new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" })));
   let firstHour = 24;
-  for (const task of [...tasks].sort((a, b) => (a.scheduled?.time ?? "").localeCompare(b.scheduled?.time ?? ""))) {
-    const time = task.scheduled?.time;
+  const clock = (task: Task) => displaySchedule(task, zone)?.time ?? "";
+  for (const task of [...tasks].sort((a, b) => clock(a).localeCompare(clock(b)))) {
+    const time = clock(task);
     const hour = time ? Number(time.slice(0, 2)) : -1;
     const cell = hours[hour] ?? allDay;
     const event = cell.createDiv({ cls: "pending-calendar-event" });
