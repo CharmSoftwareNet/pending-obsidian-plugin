@@ -62,6 +62,18 @@ test("a date-only edit preserves the current recurrence", () => {
   assert.ok(!("recurrence" in schedule.patch));
 });
 
+test("changing calendar frequency keeps the season and switching to completion drops it", () => {
+  const season = { start: "06-01", end: "08-31" };
+  const recurrence = { mode: "calendar", rule: { unit: "week", interval: 1, weekdays: ["MO"] }, season };
+  const origin = { ...source, task: { ...task, scheduled: date, recurrence } };
+  for (const mode of ["calendar", "completion"]) {
+    const replacement = { mode, rule: { unit: "month", interval: 2 }, until: null, reset_descendants: true };
+    const [command] = taskEditPlan(origin, { ...draft, schedule: date, repeat: "replace", repeatDefinition: replacement });
+    assert.equal(command.type, "task.schedule");
+    assert.deepEqual(command.patch.recurrence, mode === "calendar" ? { ...replacement, season } : replacement);
+  }
+});
+
 test("clears a task reminder and repeat rule before removing the schedule", () => {
   const existing = { ...task, scheduled: date, notifications: { reminder }, recurrence: { phrase: "every week" } };
   const result = taskEditPlan({ ...source, task: existing }, { ...draft, repeat: "remove", notifications: null });

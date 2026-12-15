@@ -114,6 +114,7 @@ export function taskEditPlan(origin: TaskEditorOrigin, draft: TaskDraft): Mutati
     if (draft.repeat === "remove") patch.recurrence = null;
     if (draft.repeat === "replace" && draft.repeatDefinition) {
       patch.recurrence = {
+        ...(draft.repeatDefinition.mode === "calendar" && task?.recurrence?.season ? { season: task.recurrence.season } : {}),
         ...draft.repeatDefinition, rule: { ...draft.repeatDefinition.rule },
       };
     }
