@@ -88,11 +88,42 @@ export class PendingEmbed extends MarkdownRenderChild {
 type Choice = Reference & { label: string };
 
 export class EmbedPicker extends FuzzySuggestModal<Choice> {
-  private readonly choices: Choice[];
+  private choices: Choice[] = [];
+  private snapshot: Snapshot | null = null;
+  private unsubscribe?: () => void;
 
-  constructor(app: App, snapshot: Snapshot, private readonly insert: (reference: Reference) => void, inline = false) {
+  constructor(app: App, private readonly store: PendingStore, private readonly insert: (reference: Reference) => void,
+    private readonly inline = false) {
     super(app);
     this.setPlaceholder(inline ? "Find a Pending task" : "Find a Pending task, list or view");
+  }
+
+  onOpen(): void {
+    this.snapshot = this.store.snapshot;
+    if (!this.snapshot) { this.close(); return; }
+    this.choices = this.referenceChoices(this.snapshot);
+    this.unsubscribe = this.store.subscribe(() => {
+      const next = this.store.snapshot;
+      if (next === this.snapshot) return;
+      if (!next || next.capabilities.device_id !== this.snapshot?.capabilities.device_id) {
+        this.snapshot = null;
+        this.choices = [];
+        this.close();
+        return;
+      }
+      this.snapshot = next;
+      this.choices = this.referenceChoices(next);
+      this.inputEl.dispatchEvent(new Event("input"));
+    });
+    super.onOpen();
+  }
+
+  onClose(): void {
+    this.unsubscribe?.();
+    super.onClose();
+  }
+
+  private referenceChoices(snapshot: Snapshot): Choice[] {
     const { containers: navigable } = workspaceNavigation(snapshot);
     const paths = listPaths(navigable);
     const views: Choice[] = [
@@ -101,19 +132,19 @@ export class EmbedPicker extends FuzzySuggestModal<Choice> {
       { type: "view", id: "all", label: "View · All tasks" },
       { type: "view", id: "all", priority: 3, label: "View · High priority" },
     ];
-    this.choices = [
-      ...views,
-      ...navigable.filter((item) => item.container_type === "list")
-        .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${paths.get(item.id)}` })),
-      ...snapshot.tasks.map((item): Choice => ({
-        type: "task", id: item.id,
-        label: ["Task", item.title, paths.get(item.container_id ?? "")].filter(Boolean).join(" · "),
-      })),
-    ];
-    if (inline) this.choices = this.choices.filter(item => item.type === "task");
+    const tasks = snapshot.tasks.map((item): Choice => ({
+      type: "task", id: item.id,
+      label: ["Task", item.title, paths.get(item.container_id ?? "")].filter(Boolean).join(" · "),
+    }));
+    if (this.inline) return tasks;
+    const lists = navigable.filter(item => item.container_type === "list")
+      .map((item): Choice => ({ type: "list", id: item.id, label: `List · ${paths.get(item.id)}` }));
+    return [...views, ...lists, ...tasks];
   }
 
   getItems(): Choice[] { return this.choices; }
   getItemText(choice: Choice): string { return choice.label; }
-  onChooseItem(choice: Choice): void { this.insert(choice); }
+  onChooseItem(choice: Choice): void {
+    if (this.store.snapshot === this.snapshot && this.choices.includes(choice)) this.insert(choice);
+  }
 }

@@ -508,7 +508,6 @@ export class TaskForm {
         draft.repeatDefinition = {
           mode: repeatMode, rule, until: repeatMode === "calendar" ? until.value || null : null, reset_descendants: reset.checked,
           ...(existingRule && recurring?.anchor ? { anchor: recurring.anchor } : {}),
-          ...(existingRule && recurring?.season ? { season: recurring.season } : {}),
         };
       }
       error.empty();

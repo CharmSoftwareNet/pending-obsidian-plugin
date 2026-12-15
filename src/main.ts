@@ -192,11 +192,11 @@ export default class PendingPlugin extends Plugin {
 
   private async insertEmbed(insert: (markdown: string) => void, inline: boolean): Promise<void> {
     if (!this.store.connected) { showConnectionNotice(this.app); return; }
-    if (!this.store.snapshot) await this.store.refresh();
+    await this.store.refresh(true);
     if (!this.store.snapshot) {
       new Notice(this.store.error || "Couldn’t load Pending tasks.");
       return;
     }
-    new EmbedPicker(this.app, this.store.snapshot, (reference) => insert(inline ? inlineReference(reference.id) : markdownReference(reference)), inline).open();
+    new EmbedPicker(this.app, this.store, (reference) => insert(inline ? inlineReference(reference.id) : markdownReference(reference)), inline).open();
   }
 }

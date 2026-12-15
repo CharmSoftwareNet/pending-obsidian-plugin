@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildSync } from "esbuild";
 
 const bundle = buildSync({
-  stdin: { resolveDir: process.cwd(), contents: 'export { TaskEditor, TaskForm } from "./src/task-editor"; export { refreshTaskRows } from "./src/ui";' },
+  stdin: { resolveDir: process.cwd(), contents: 'export { TaskEditor, TaskForm } from "./src/task-editor"; export { refreshTaskRows } from "./src/ui"; export { EmbedPicker } from "./src/embed";' },
   bundle: true, external: ["obsidian"], format: "cjs", write: false,
 });
 class Modal {
@@ -12,10 +12,44 @@ class Modal {
   close() { this.closed = true; this.onClose(); }
 }
 const mod = { exports: {} };
-new Function("module", "require", bundle.outputFiles[0].text)(mod, () => ({ Modal, FuzzySuggestModal: class {} }));
-const { TaskEditor, TaskForm, refreshTaskRows } = mod.exports;
+class FuzzySuggestModal extends Modal {
+  inputEl = new EventTarget();
+  setPlaceholder() {}
+  onOpen() {}
+  onClose() {}
+}
+new Function("module", "require", bundle.outputFiles[0].text)(mod, () => ({ Modal, FuzzySuggestModal, MarkdownRenderChild: class {} }));
+const { TaskEditor, TaskForm, refreshTaskRows, EmbedPicker } = mod.exports;
 const task = { id: "task", effective_role: "editor", title: "Read me", description: "From a note" };
 const snapshot = { tasks: [task], capabilities: { device_id: "first", scopes: ["work:write"] } };
+
+test("open reference pickers discard revoked choices and reject queued selections", () => {
+  const list = { id: "list", name: "Old list", container_type: "list", parent_id: null, order: 1 };
+  for (const inline of [true, false]) {
+    const listeners = new Set();
+    const store = { snapshot: { ...snapshot, containers: [list] },
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
+    const selected = [];
+    const picker = new EmbedPicker({}, store, item => selected.push(item), inline);
+    picker.onOpen();
+    const previous = picker.getItems();
+    assert.ok(previous.some(item => item.id === task.id));
+    assert.equal(previous.some(item => item.id === list.id), !inline);
+    store.snapshot = { ...store.snapshot, containers: [], tasks: [{ id: "other", title: "Remaining" }] };
+    for (const notify of listeners) notify();
+    assert.ok(picker.getItems().every(item => item.id !== task.id && item.id !== list.id));
+    for (const item of previous) picker.onChooseItem(item);
+    const remaining = picker.getItems().find(item => item.id === "other");
+    picker.onChooseItem(remaining);
+    store.snapshot = null;
+    for (const notify of listeners) notify();
+    assert.deepEqual(picker.getItems(), []);
+    picker.onChooseItem(remaining);
+    assert.deepEqual(selected, [remaining]);
+    assert.ok(picker.closed);
+    assert.equal(listeners.size, 0);
+  }
+});
 
 test("readonly task dialogs show details, and close if the account changes", () => {
   for (const caps of [["work:read"], []]) {
